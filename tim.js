@@ -35,21 +35,22 @@ export const DRIBEL = {
 // kit: nomor gambar kostum; tinta & tepi: sablon; manset: kaus dalam; warna: untuk papan skor dan peta. bias: kekuatan khas kampung (ditambahkan ke status kecil dalam kelompok itu).
 export const KAMPUNG = [
   { desa: 'SUMBER LELE', singkat: 'LELE', julukan: 'Operan licin seperti lele', sponsor: ['BENGKEL', 'JAYA MOTOR', 'SERVIS · OLI · TAMBAL BAN'], kit: 0, warna: ['#2b57d6', '#f4efe2'], tinta: ['#f4efe2', '#0b1c56'], manset: '#e9e6de',
-    jurus: 'laser', formasi: '4-3-3', taktik: ['sabar', 'seimbang'], bias: { PAS: 4, DRI: 1, PHY: -2 }, bintang: [10, 'efisien'] },
+    jurus: 'laser', jurus2: 'dewa', formasi: '4-3-3', taktik: ['sabar', 'seimbang'], bias: { PAS: 4, DRI: 1, PHY: -2 }, bintang: [10, 'efisien'] },
   { desa: 'RAWA JENGKOL', singkat: 'JENGKOL', julukan: 'Tembakannya bikin panas', sponsor: ['WARUNG', 'BU TINI', 'NASI RAMES · ES TEH · KOPI'], kit: 1, warna: ['#d8232f', '#f6d23c'], tinta: ['#f6d23c', '#4d070d'], manset: '#1a1416',
-    jurus: 'api', formasi: '4-4-2', taktik: ['seimbang', 'seimbang'], bias: { SHO: 5, DEF: -1 }, bintang: [9, 'buldoser'] },
+    jurus: 'api', jurus2: 'hapi', formasi: '4-4-2', taktik: ['seimbang', 'seimbang'], bias: { SHO: 5, DEF: -1 }, bintang: [9, 'buldoser'] },
   { desa: 'KEBON TAWON', singkat: 'TAWON', julukan: 'Mengerubung dari segala arah', sponsor: ['MADU', 'BANG KUMIS', 'ASLI · TANPA GULA · BISA COD'], kit: 5, warna: ['#f2c211', '#17171b'], tinta: ['#17171b', '#fbe9a0'], manset: '#17171b',
-    jurus: 'seribu', formasi: '4-2-3-1', taktik: ['seimbang', 'tinggi'], bias: { DRI: 5, PAC: 1, PHY: -5 }, bintang: [7, 'pamer'] },
+    jurus: 'seribu', jurus2: 'tapi', formasi: '4-2-3-1', taktik: ['seimbang', 'tinggi'], bias: { DRI: 5, PAC: 1, PHY: -5 }, bintang: [7, 'pamer'] },
   { desa: 'MUARA BANDENG', singkat: 'BANDENG', julukan: 'Tembok pantai yang susah roboh', sponsor: ['TAMBAK', 'PAK HAJI', 'BANDENG PRESTO · OTAK-OTAK'], kit: 6, warna: ['#e8e8e2', '#0b7486'], tinta: ['#07505e', '#f4f4ee'], manset: '#0b7486',
-    jurus: 'badai', formasi: '5-3-2', taktik: ['seimbang', 'seimbang'], bias: { DEF: 6, KP: 3, PHY: 2, SHO: 1 }, bintang: [4, 'jeda'] },
+    jurus: 'badai', jurus2: 'dewa', formasi: '5-3-2', taktik: ['seimbang', 'seimbang'], bias: { DEF: 6, KP: 3, PHY: 2, SHO: 1 }, bintang: [4, 'jeda'] },
   { desa: 'LEMBAH DUREN', singkat: 'DUREN', julukan: 'Kulitnya keras, isinya bom', sponsor: ['LAPAK', 'DUREN MANG UJE', 'MATANG POHON · BOLEH ICIP'], kit: 7, warna: ['#6fc21d', '#15181a'], tinta: ['#c8f56a', '#10160c'], manset: '#8fdc22',
-    jurus: 'atom', formasi: '3-5-2', taktik: ['langsung', 'seimbang'], bias: { PHY: 7, SHO: 1, PAC: -3, DRI: -2 }, bintang: [8, 'buldoser'] },
+    jurus: 'atom', jurus2: 'hapi', formasi: '3-5-2', taktik: ['langsung', 'seimbang'], bias: { PHY: 7, SHO: 1, PAC: -3, DRI: -2 }, bintang: [8, 'buldoser'] },
   { desa: 'PUNCAK ANGIN', singkat: 'ANGIN', julukan: 'Lari duluan, mikir belakangan', sponsor: ['SEWA', 'TENDA & SOUND', 'HAJATAN · SUNATAN · 17-AN'], kit: 8, warna: ['#7a2fb8', '#f7b84d'], tinta: ['#f9c566', '#260a3c'], manset: '#f7b84d',
-    jurus: 'topan', formasi: '3-4-3', taktik: ['langsung', 'tinggi'], bias: { PAC: 6, DRI: 1, DEF: -4 }, bintang: [11, 'pelari'] },
+    jurus: 'topan', jurus2: 'tapi', formasi: '3-4-3', taktik: ['langsung', 'tinggi'], bias: { PAC: 6, DRI: 1, DEF: -4 }, bintang: [11, 'pelari'] },
 ];
 export const JURUS_KET = {
   topan: ['Bola berputar dalam pusaran dan menyapu siapa pun di jalurnya', 'serang'], api: ['Tembakan menyala, kencang, dan sulit ditangkap', 'serang'], seribu: ['Bola memecah jadi belasan bayangan; satu saja yang asli', 'serang'],
   laser: ['Lurus dan secepat kilat, tetapi paling mudah melenceng', 'serang'], atom: ['Bola jatuh di kotak penalti lalu meledak', 'serang'], badai: ['Pusaran angin yang merebut bola dan melempar lawan', 'tahan'],
+  tapi: ['Salto di udara, bola dihantam terbalik dan pulang sebagai naga api', 'serang'], hapi: ['Bola dicungkil tinggi lalu disundul menukik seperti meteor', 'serang'], dewa: ['Terbang ke luar angkasa sambil memeluk bola, lalu menendangnya dari sana', 'serang'],
 };
 export const WASIT = { desa: 'KARANG TARUNA', sponsor: ['', 'WASIT', 'JUJUR · ADIL · KADANG LUPA'], kit: 4, tinta: ['#f2cf2e', '#1a1a1e'], manset: '#1a1a1e' };
 

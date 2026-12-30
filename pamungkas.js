@@ -1,9 +1,9 @@
-// Jurus pamungkas. Meterannya (g.ki, 0..1 tiap tim) terisi dari permainan yang bagus dan perkelahian; satu jurus menghabiskan semuanya.
+// Jurus pamungkas. Meterannya (g.ki, 0..1 tiap tim) terisi dari permainan yang bagus dan perkelahian; jurus utama menghabiskan semuanya, jurus kedua cukup sebagian.
 // Selama ancang-ancang waktu berhenti untuk orang lain; sesudah lepas tiap jurus punya fisika dan cara menghentikannya sendiri.
 import { BALL_R, solve } from './bola.js';
 import { sudut } from './tembak.js';
 import { HALF_X, HALF_Z, GOAL_HALF, GOAL_H, act, apart, attackDir, begin, fallen, gain, goalDist, handGap, launch } from './game.js';
-const { hypot, abs, sign, min, max, cos, sin, exp, atan2 } = Math, clamp = (v, lo, hi) => max(lo, min(hi, v));
+const { hypot, abs, sign, min, max, cos, sin, exp, atan2 } = Math, clamp = (v, lo, hi) => max(lo, min(hi, v)), lerp = (a, b, t) => a + (b - a) * t;
 
 // lepas: detik saat kaki mengenai bola; time: lama gerakannya; bola: [detik, depan, kiri, tinggi] letak bola selama ancang-ancang; sapu: radius orang yang terpental; sebar: seberapa liar arahnya (m); tepis: peluang kiper yang sampai ke bola.
 export const PAMUNGKAS = {
@@ -12,15 +12,28 @@ export const PAMUNGKAS = {
   seribu: { nama: 'Bola Seribu Bayangan', lepas: 1.36, time: 1.9, laju: 23, sapu: 0, sebar: 1.2, tepis: 0.88, bola: [[0, 0.55, 0, 0.14], [0.22, 0.5, 0, 0.2], [0.42, 0.5, 0, 1.25], [0.58, 0.5, 0, 0.62], [0.74, 0.5, 0, 1.35], [0.88, 0.5, 0, 0.7], [1.06, 0.5, 0, 1.5], [1.36, 0.72, 0, 0.72]] },
   laser: { nama: 'Tendangan Laser', lepas: 1.34, time: 1.85, laju: 72, sapu: 0.8, sebar: 1.7, tepis: 0.36, bola: [[0, 0.6, 0, 0.14], [0.3, 0.7, 0, 0.14], [0.9, 0.8, 0, 0.92], [1.34, 0.8, 0, 0.92]] },
   atom: { nama: 'Tendangan Bom Atom', lepas: 1.32, time: 2, laju: 0, sapu: 0, tepis: 0, bola: [[0, 0.55, 0, 0.14], [0.3, 0.55, 0, 0.14], [0.8, 0.45, 0, 4.4], [1.32, 0.4, 0, 2.62]] },
+  // Jurus kedua.
+  tapi: { nama: 'Tendangan Api', kedua: true, lepas: 1.5, time: 2.3, laju: 34, sapu: 1.2, sebar: 1.4, tepis: 0.46, bola: [[0, 0.6, 0, 0.14], [0.3, 0.42, 0, 0.14], [0.5, 0.42, 0, 0.5], [1.05, 0.3, 0, 3.1], [1.5, 0.12, 0, 2.0]] },
+  hapi: { nama: 'Heading Api', kedua: true, lepas: 1.56, time: 2.35, laju: 32, sapu: 1, sebar: 1.4, tepis: 0.46, bola: [[0, 0.6, 0, 0.14], [0.3, 0.42, 0, 0.14], [0.44, 0.42, 0, 0.4], [1.16, 0.34, 0, 3.7], [1.56, 0.36, 0, 2.62]] },
+  dewa: { nama: 'Tendangan Dewa', kedua: true, lepas: 4.6, time: 5.5, laju: 46, sapu: 1.8, sebar: 1.6, tepis: 0.4, langit: 60, bola: [[0, 0.55, 0, 0.14], [0.3, 0.42, 0, 0.14], [0.62, 0.36, 0, 1.12], [2.55, 0.36, 0, 1.12], [3.3, 0.72, 0, 1.45], [4.1, 0.62, 0, 0.95], [4.6, 0.6, 0, 0.5]] },
   badai: { nama: 'Benteng Angin Topan', lepas: 0.95, time: 1.7, bertahan: true },
 };
-export const SERANGAN = ['topan', 'api', 'seribu', 'laser', 'atom'];
+export const SERANGAN = ['topan', 'api', 'seribu', 'laser', 'atom', 'tapi', 'hapi', 'dewa'];
+export const KEDUA = 0.6; // jurus kedua cukup dengan sebagian tenaga dalam
 const JAUH = 46, PALSU = 10, LEDAK = 10.5, BADAI = { umur: 4.2, laju: 6.4, sedot: 5.5, lempar: 2.4 };
 // Bar timing jurus Anda: garisnya bolak-balik selama ancang-ancang. AYUN: detik sekali menyeberang; PAS: separuh lebar zona tengah (bar = 0..1).
 // Tepat di tengah: pasti gol. Meleset atau tidak ditekan: peluangnya 50:50.
-export const AYUN = 0.5, PAS = 0.1, PELUANG = 0.5;
+export const AYUN = 0.5, PAS = 0.1, SEMPIT = 0.065, PELUANG = 0.5; // SEMPIT: jurus kedua lebih murah, jadi zona tengahnya lebih sempit
 export const jarum = (t) => { const u = t / AYUN % 2; return u < 1 ? u : 2 - u; };
 const ISI = { pass: 0.012, shot: 0.05, save: 0.07, hit: 0.035, stomp: 0.015, banting: 0.08, rebut: 0.045, adubahu: 0.03 };
+
+// Tendangan Dewa: pelakunya melesat ke luar angkasa, menendang dari sana, lalu jatuh kembali. Hanya letak tampilannya; di aturan ia tetap berdiri di titiknya. t: detik sejak jurus dimulai.
+const NAIK = [1.04, 1.95], TURUN = [4.72, 5.2], JATUH = 45; // JATUH: tinggi bola (m) saat lepas dari kaki, dihitung aturan
+export function ketinggian(jenis, t) {
+  const h = PAMUNGKAS[jenis]?.langit; if (!h || t <= NAIK[0] || t >= TURUN[1]) return 0;
+  return h * (t < NAIK[1] ? ((t - NAIK[0]) / (NAIK[1] - NAIK[0])) ** 2.4 : t < TURUN[0] ? 1 : 1 - ((t - TURUN[0]) / (TURUN[1] - TURUN[0])) ** 1.5);
+}
+export const diAngkasa = (P) => !!P && !P.lepas && !!PAMUNGKAS[P.jenis].langit && P.t > 1.86;
 
 // Mengisi meteran dari kejadian yang baru saja terjadi, ditambah sedikit demi sedikit menurut waktu.
 export function isiKi(g, baru, dt) {
@@ -35,14 +48,14 @@ export function isiKi(g, baru, dt) {
 export function mulaiPamungkas(g, p, jenis = g.jurus[p.team]) {
   const bola = g.owner === p, gagal = (sebab) => { g.events.push({ type: 'belum', by: p, sebab }); return false; };
   if (g.pamungkas || g.badai || g.restart || p.move || p.shot || p.keeper) return false;
-  if (g.ki[p.team] < 1) return gagal('ki');
-  const J = PAMUNGKAS[jenis];
+  const J = PAMUNGKAS[jenis], biaya = J.kedua ? KEDUA : 1;
+  if (g.ki[p.team] < biaya) return gagal('ki');
   if (J.bertahan ? g.owner?.team === p.team : !bola) return gagal(J.bertahan ? 'tahan' : 'bola'); // jurus menyerang butuh bola, benteng angin hanya untuk bertahan
   if (bola && goalDist(p.team, p) > JAUH) return gagal('jauh');
-  g.ki[p.team] = 0;
+  g.ki[p.team] = max(0, g.ki[p.team] - biaya);
   begin(p, 'pamungkas', 'p' + jenis, J.time);
   Object.assign(p, { vx: 0, vz: 0, spin: 0, safe: J.time + 0.5 });
-  g.pamungkas = { jenis, by: p, team: p.team, t: 0, lepas: false, sudah: [], bar: p === g.players[g.kendali[p.team]?.me] ? { x: 0, mutu: '' } : null };
+  g.pamungkas = { jenis, by: p, team: p.team, t: 0, lepas: false, sudah: [], pas: J.kedua ? SEMPIT : PAS, bar: p === g.players[g.kendali[p.team]?.me] ? { x: 0, mutu: '' } : null };
   g.events.push({ type: 'pamungkas', by: p, jenis });
   return true;
 }
@@ -54,7 +67,7 @@ export function ancang(g, dt, random, input = {}) {
   P.t += dt; p.moveT = P.t;
   if (P.bar && !P.bar.mutu) {
     P.bar.x = jarum(input.jurus > 0 && input.jurus !== true ? clamp(input.jurus, P.t - 0.4, P.t) : P.t); // versus: saat Enter ditekan menurut layar tamu
-    if (input.jurus && P.t > 0.2) { P.bar.mutu = abs(P.bar.x - 0.5) <= PAS ? 'sempurna' : 'biasa'; g.events.push({ type: 'jitu', by: p, sempurna: P.bar.mutu === 'sempurna' }); }
+    if ((input.jurus || input.jurus2) && P.t > 0.2) { P.bar.mutu = abs(P.bar.x - 0.5) <= P.pas ? 'sempurna' : 'biasa'; g.events.push({ type: 'jitu', by: p, sempurna: P.bar.mutu === 'sempurna' }); }
   }
   const w = kini + atan2(sin(mau - kini), cos(mau - kini)) * (1 - exp(-11 * dt)); p.dx = cos(w); p.dz = sin(w);
   if (J.bola) {
@@ -77,6 +90,7 @@ function lepaskan(g, p, P, random) {
   const { ball } = g, s = attackDir(p.team), J = PAMUNGKAS[P.jenis], bell = () => random() + random() - 1;
   g.flags = [];
   P.pasti = P.bar ? P.bar.mutu === 'sempurna' || random() < PELUANG : null; // null: jurus pemain komputer, nasibnya ditentukan kiper dan sebaran
+  if (J.langit) ball.y = JATUH;
   P.dari = { x: ball.x, y: ball.y, z: ball.z };
   if (P.jenis === 'atom') {
     P.ke = { x: s * (HALF_X - 6), y: BALL_R, z: 2.4 * bell() };
@@ -89,7 +103,8 @@ function lepaskan(g, p, P, random) {
     if (P.pasti === false) meleset(P, foes[0], ball, random);
     // Dari sudut sempit garis lurus hanya mengenai jaring samping: jurus yang pasti gol menikung lewat depan gawang.
     if (P.pasti && HALF_X - s * ball.x < 0.75 * (abs(ball.z) - 2)) P.tikung = { x: s * (HALF_X - 9), z: P.ke.z + 0.3 * (ball.z - P.ke.z) };
-    const T = P.tikung, d = T ? hypot(T.x - ball.x, T.z - ball.z) + hypot(P.ke.x - T.x, P.ke.z - T.z) : hypot(P.ke.x - ball.x, P.ke.z - ball.z), f = solve(ball, P.ke, d / J.laju);
+    if (J.langit) P.tikung = { x: s * (HALF_X - 13), y: 0.2, z: P.tikung?.z ?? lerp(ball.z, P.ke.z, 0.7) }; // menukik seperti meteor, lalu mendatar di depan gawang
+    const T = P.tikung, ty = T?.y ?? ball.y, d = T ? hypot(T.x - ball.x, ty - ball.y, T.z - ball.z) + hypot(P.ke.x - T.x, P.ke.z - T.z) : hypot(P.ke.x - ball.x, P.ke.y - ball.y, P.ke.z - ball.z), f = solve(ball, P.ke, d / J.laju);
     launch(g, p, f.vx, f.vy, f.vz); P.tiba = d / J.laju;
   }
   if (P.jenis === 'seribu') {
@@ -144,7 +159,7 @@ export function terbang(g, dt, random) {
   }
   if (P.tikung && P.t < P.tiba) {
     const u = min(1, P.t / P.tiba), v = 1 - u, di = (k) => v * v * P.dari[k] + 2 * v * u * P.tikung[k] + u * u * P.ke[k];
-    ball.vx = (di('x') - ball.x) / dt; ball.vz = (di('z') - ball.z) / dt; ball.vy = (P.dari.y + (P.ke.y - P.dari.y) * u + 0.8 * v * u - ball.y) / dt;
+    ball.vx = (di('x') - ball.x) / dt; ball.vz = (di('z') - ball.z) / dt; ball.vy = ((P.tikung.y === undefined ? P.dari.y + (P.ke.y - P.dari.y) * u + 0.8 * v * u : di('y')) - ball.y) / dt;
   }
   for (const q of g.players) {
     if (q === P.by || P.sudah.includes(q) || fallen(q)) continue;

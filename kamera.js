@@ -1,9 +1,10 @@
 // Pilihan kamera Karier Legenda. Hitungan murni tanpa Three.js; main.js memasangnya ke kamera. Kamera mata ada di main.js karena menempel di kepala model.
 import { HALF_X, HALF_Z, GOAL_HALF, attackDir } from './game.js';
-const { hypot, atan2, cos, sin, exp, min, max, abs, PI } = Math, clamp = (v, lo, hi) => max(lo, min(hi, v)), wrap = (a) => atan2(sin(a), cos(a));
+const { hypot, atan2, cos, sin, exp, min, max, abs, sign, PI } = Math, PITCH = -0.13, clamp = (v, lo, hi) => max(lo, min(hi, v)), wrap = (a) => atan2(sin(a), cos(a));
 
 // ikut: kamera di belakang pemain, jadi tombol arah dibaca terhadap arah pandang. Yang lain memandang dari sisi lapangan: tombol atas selalu ke seberang.
 export const KAMERA = {
+  bebas: { nama: 'Bebas membidik', ket: 'Di belakang pemain; putar dengan mouse atau jari, tembakan mengikuti bidikan', ikut: true, bidik: true, jauh: 5.2, tinggi: 2.05, samping: 0.7, fov: 62, putar: 3.4 },
   mata: { nama: 'Mata pemain', ket: 'Dari matanya sendiri', ikut: true },
   pundak: { nama: 'Pundak', ket: 'Dekat di belakang bahu', ikut: true, jauh: 3.5, tinggi: 2.05, samping: 0.62, depan: 7, tuju: 0.95, fov: 60, putar: 4 },
   pro: { nama: 'Pro', ket: 'Di belakang pemain, menghadap serangan', ikut: true, jauh: 8.4, tinggi: 4, samping: 0, depan: 5, tuju: 0.7, fov: 50, putar: 2.4 },
@@ -33,6 +34,18 @@ export function kameraLegenda(jenis, st, dt, you, ball, bawa, jarak, layar, eye,
     const m = st.lebar * jarak * max(1, 1.5 / layar);
     look.set(st.x, 0.8, st.z); eye.set(st.x * 0.96, 0.8 + (taktis ? 27 : 15) * m, st.z + (taktis ? 31 : 40) * m); return 32;
   }
+  if (K.bidik) {
+    // Dipegang pemain (st.pegang detik lagi, Infinity selama mouse terkunci): putarannya persis gerakan tangan. Dilepas: menengok sendiri ke arah serangan atau bola.
+    st.pegang = Math.max(0, (st.pegang || 0) - dt); const mau = pandang('pro', you, ball, bawa, baru ? atan2(you.dz, you.dx) : st.yaw);
+    if (baru) { st.yaw = mau; st.pitch = PITCH; st.dyaw = st.dpitch = 0; } else if (st.pegang) { st.yaw = wrap(st.yaw + clamp(st.dyaw || 0, -1.2, 1.2)); st.pitch = clamp(st.pitch + (st.dpitch || 0), -0.62, 0.42); } else { st.yaw = wrap(st.yaw + clamp(wrap(mau - st.yaw) * (1 - exp(-3.6 * dt)), -K.putar * dt, K.putar * dt)); st.pitch = lembut(st.pitch, PITCH, 2.5); }
+    st.dyaw = st.dpitch = 0; Object.assign(st, { on: true, jenis, x: lembut(st.x, you.x, 14), z: lembut(st.z, you.z, 14) });
+    const c = cos(st.yaw), s = sin(st.yaw), cp = cos(st.pitch), sp = sin(st.pitch), jauh = K.jauh * (0.35 + 0.65 * jarak) * (you.ekstra > 0 ? 1.1 : 1), geser = K.samping * min(1, jarak); st.jauh = lembut(st.jauh, jauh, 5);
+    // Terdesak pagar atau jaring: kamera merapat ke punggung, bukan menembusnya.
+    const X = HALF_X + 2.9, Z = HALF_Z + 2.6; let muat = 1; const dx = -c * cp * st.jauh - s * geser, dz = -s * cp * st.jauh + c * geser; for (const [p, d, b] of [[st.x, dx, abs(st.z + dz) < GOAL_HALF + 1 ? HALF_X - 0.4 : X], [st.z, dz, Z]]) if (abs(p + d) > b) muat = min(muat, max(0.3, (b - sign(d) * p) / abs(d)));
+    st.muat = lembut(st.muat, muat, muat < st.muat ? 20 : 4); const x = clamp(st.x + dx * st.muat, -X, X), z = clamp(st.z + dz * st.muat, -Z, Z);
+    eye.set(x, max(0.4, K.tinggi - sp * st.jauh * st.muat - 0.55 * max(0, 0.75 - st.muat)), z); look.set(x + c * cp * 10, eye.y + sp * 10, z + s * cp * 10);
+    return K.fov * min(1.25, max(1, 1.2 / layar)) + (you.sprint ? 4 : 0) + (you.ekstra > 0 ? 6 : 0);
+  }
   const mau = pandang(jenis, you, ball, bawa, baru ? atan2(you.dz, you.dx) : st.yaw), belok = baru ? wrap(mau - (st.yaw || 0)) : clamp(wrap(mau - st.yaw) * (1 - exp(-4.5 * dt)), -K.putar * dt, K.putar * dt);
   Object.assign(st, { yaw: wrap((st.yaw || 0) + belok), x: lembut(st.x, you.x, 11), z: lembut(st.z, jenis === 'ujung' ? clamp(you.z * 0.75 + ball.z * 0.15, you.z - 5 * jarak, you.z + 5 * jarak) : you.z, 9), on: true, jenis });
   const c = cos(st.yaw), s = sin(st.yaw), jauh = K.jauh * jarak, geser = K.samping * min(1, jarak);
@@ -42,4 +55,10 @@ export function kameraLegenda(jenis, st, dt, you, ball, bawa, jarak, layar, eye,
   st.desak = lembut(st.desak, desak, 8); x = px; z = pz;
   eye.set(x, max(1.2, K.tinggi * (0.35 + 0.65 * jarak)) + st.desak * 0.42, z); const depan = K.depan * (1 - 0.75 * min(1, st.desak / jauh)); look.set(st.x + c * depan, K.tuju, st.z + s * depan);
   return K.fov * min(1.25, max(1, 1.2 / layar)) + (you.sprint ? 3 : 0);
+}
+
+// Titik di bidang gawang lawan yang ditunjuk tengah layar, atau null kalau kamera tidak menghadap ke sana.
+export function titikBidik(eye, look) {
+  const gx = attackDir(0) * HALF_X, dx = look.x - eye.x, t = (gx - eye.x) / dx; if (!(t > 0) || t === Infinity) return null;
+  const z = eye.z + (look.z - eye.z) * t, y = eye.y + (look.y - eye.y) * t; return abs(z) < GOAL_HALF + 6 && y < 6.5 ? { z, y: max(0.16, y), masuk: abs(z) < GOAL_HALF && y < 2.44 } : null;
 }

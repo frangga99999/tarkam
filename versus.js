@@ -4,10 +4,10 @@
 import { FORMASI, SERANG, TAHAN, arahkan, gantiPemain, pakaiFormasi, pasang } from './game.js';
 import { KAMPUNG } from './tim.js';
 
-const ORANG = ['x', 'z', 'dx', 'dz', 'vx', 'vz', 'sprint', 'energy', 'stamina', 'sakit', 'hold', 'move', 'moveT', 'moveEnd', 'action', 'actionId', 'actionTime', 'jurus', 'injak', 'gocek', 'sisa', 'belok', 'siaga', 'kena', 'wait', 'num', 'masuk'];
-const LAGA = ['score', 'ki', 'half', 'clock', 'pause', 'restart', 'goal', 'owner', 'pass', 'pamungkas', 'badai', 'att', 'sisi', 'formasi', 'taktik', 'bangku', 'jatah'];
+const ORANG = ['x', 'z', 'dx', 'dz', 'vx', 'vz', 'sprint', 'energy', 'stamina', 'sakit', 'darah', 'luka', 'nyawa', 'pingsan', 'hold', 'move', 'moveT', 'moveEnd', 'action', 'actionId', 'actionTime', 'jurus', 'injak', 'gocek', 'sisa', 'belok', 'siaga', 'kena', 'wait', 'num', 'masuk'];
+const LAGA = ['score', 'ki', 'half', 'clock', 'pause', 'restart', 'goal', 'owner', 'pass', 'pamungkas', 'badai', 'ricuh', 'att', 'sisi', 'formasi', 'taktik', 'bangku', 'jatah'];
 const BERDUA = new Set(['score', 'ki', 'formasi', 'taktik', 'bangku', 'jatah']), PUTAR = new Set(['x', 'z', 'dx', 'dz', 'vx', 'vz', 'az', 'salah']), BOLA = ['x', 'y', 'z', 'vx', 'vy', 'vz'];
-const TENAGA = ['kick', 'curl', 'drive', 'pass', 'lob', 'through'], TEKAN = ['tackle', 'punch', 'fly', 'slam', 'gocek', 'pelangi', 'ganti'];
+const TENAGA = ['kick', 'curl', 'drive', 'pass', 'lob', 'through'], TEKAN = ['tackle', 'punch', 'fly', 'slam', 'gocek', 'pelangi', 'ganti', 'jurus2', 'tangkis'];
 const { min, max, exp, hypot } = Math, bulat = (v) => Math.round(v * 100) / 100, clamp = (v, a, b) => min(b, max(a, v)), angka = (v) => (Number.isFinite(v) ? v : 0);
 
 // ---- Keadaan laga <-> pesan ----
@@ -69,12 +69,13 @@ export function createCermin(g) {
 
 // ---- Masukan tamu ----
 // jurus dikirim sebagai saat jarumnya terlihat di layar tamu, supaya jeda jaringan tidak merugikan bar timing.
-export const kirimMasukan = (i, P) => ({ ...i, x: -i.x || 0, z: -i.z || 0, ...(i.jurus && { jurus: P && !P.lepas ? bulat(P.t) || true : true }) });
+export const kirimMasukan = (i, P) => ({ ...i, titik: undefined, x: -i.x || 0, z: -i.z || 0, ...(i.tuju && { tuju: i.tuju.map((v) => -bulat(v) || 0) }), ...(P && !P.lepas && i.jurus2 && { jurus2: undefined, jurus: bulat(P.t) || true }), ...(i.jurus && { jurus: P && !P.lepas ? bulat(P.t) || true : true }) });
 export function createMasukan() {
   let tahan = { x: 0, z: 0, sprint: false }, tekan = {}; const tenaga = (v) => (v === true ? true : clamp(angka(v), 0.01, 1));
   return {
     terima(i) {
-      if (!i || typeof i !== 'object') return; tahan = { x: clamp(Math.round(angka(i.x)), -1, 1), z: clamp(Math.round(angka(i.z)), -1, 1), sprint: i.sprint === true };
+      if (!i || typeof i !== 'object') return; tahan = { x: clamp(angka(i.x), -1, 1), z: clamp(angka(i.z), -1, 1), sprint: i.sprint === true };
+      if (Array.isArray(i.tuju)) tahan.tuju = [clamp(angka(i.tuju[0]), -1, 1), clamp(angka(i.tuju[1]), -1, 1)]; // bidikan mouse
       if (TENAGA.includes(i.hold?.type)) tahan.hold = { type: i.hold.type, power: clamp(angka(i.hold.power), 0, 1) };
       for (const k of TENAGA) if (i[k]) tekan[k] = tenaga(i[k]); for (const k of TEKAN) if (i[k] === true) tekan[k] = true; if (i.jurus) tekan.jurus = i.jurus === true ? true : clamp(angka(i.jurus), 0.01, 9);
     },
@@ -111,7 +112,7 @@ export function createVersus(g, { tuan, saluran }) {
 }
 
 // ---- Lobi: ID, undangan, jawaban ----
-const HURUF = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', AWAL = 'tarkam-bola-', SIMPAN = 'tarkam-id', VERSI = 1; // tanpa I, L, O, 0, 1: mudah tertukar saat dibacakan
+const HURUF = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', AWAL = 'tarkam-bola-', SIMPAN = 'tarkam-id', VERSI = 2; // tanpa I, L, O, 0, 1: mudah tertukar saat dibacakan
 export const rapikanId = (s) => String(s).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6), sahId = (s) => typeof s === 'string' && s.length === 6 && [...s].every((c) => HURUF.includes(c));
 const idBaru = () => Array.from(crypto.getRandomValues(new Uint32Array(6)), (v) => HURUF[v % HURUF.length]).join('');
 function idTersimpan() { let id; try { id = localStorage.getItem(SIMPAN); } catch { /* penyimpanan dimatikan: ID berlaku untuk kunjungan ini saja */ } if (!sahId(id)) { id = idBaru(); try { localStorage.setItem(SIMPAN, id); } catch { /* sama */ } } return id; }

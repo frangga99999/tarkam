@@ -34,7 +34,7 @@ HAIRS = [f'hair{i}' for i in range(5)]
 PARTS = dict(head=(body.head, 9000), **{h: (lambda i=i: body.hair(i), 1500) for i, h in enumerate(HAIRS)}, arms=(body.arms, 14000), legs=(body.legs, 2000), socks=(body.socks, 1800), jersey=(body.jersey, 6400), kerah=(None, 0), shorts=(body.shorts, 3000), boots=(body.boots, 3000))
 ID = {n: i for i, n in enumerate(PARTS)}
 KAIN = ('jersey', 'shorts')      # hasil simulasi: atribut 'awal' menyimpan letak kain sebelum jatuh
-FAR = dict(head=640, arms=560, legs=170, socks=300, boots=340, jersey=950, kerah=110, shorts=440, **{h: 230 for h in HAIRS})      # segitiga tiap bagian untuk kamera pertandingan
+FAR = dict(head=700, arms=900, legs=170, socks=300, boots=340, jersey=1500, kerah=130, shorts=600, **{h: 320 for h in HAIRS})      # segitiga tiap bagian untuk kamera pertandingan
 ZONE = dict(arms=0, jersey=1, kerah=1, shorts=2, socks=3, boots=4, head=5, legs=7)      # nomor bahan di shader (players.js); rambut 6
 def zone(part, P):
     """Satu angka per titik: 2 x nomor bahan + letak sepanjang anggota badan (0..1), dipakai shader untuk manset, balutan, dan kaus kaki turun."""
@@ -72,8 +72,8 @@ def weights(part, P):
             if f == 'thumb': a = o * ss(-.004, .030, s1) * ss(.019, .004, near[0]); b, c = ss(-.009, .009, s2), ss(-.007, .007, s3)
             else: a = o * ss(-.009, .012, s1); b, c = ss(-.0075, .0075, s2), ss(-.0060, .0060, s3)
             lr(f + '1', a * (1 - b)); lr(f + '2', a * b * (1 - c)); lr(f + '3', a * b * c); hand = hand - a
-        chain(t, (.10, 'armTw'), (e - .052, 'arm'), (e, 'elbow'), (e + .052, 'fore'), (e + .125, 'foreTwA'), (e + .190, 'foreTwB'), (w - .006, 'wrist'), (w + .030, 'hand'), w=np.clip(hand, 0, 1))
-        bulge('bicep', A['bicep'] + (-.008, -.026, -.008), (.050, .026, .050), .7)
+        chain(t, (.10, 'armTw'), (e - .072, 'arm'), (e, 'elbow'), (e + .070, 'fore'), (e + .125, 'foreTwA'), (e + .190, 'foreTwB'), (w - .006, 'wrist'), (w + .030, 'hand'), w=np.clip(hand, 0, 1))
+        bulge('bicep', A['bicep'] + (-.008, -.026, -.008), (.052, .028, .052), .55)
     elif part == 'legs': chain(-z, (-.70, 'thighTw'), (-.548, 'thigh'), (-.500, 'knee'), (-.448, 'shin')); bulge('patella', A['knee'] + (0, -.047, .006), (.030, .026, .034), .85)
     elif part == 'socks': chain(-low, (-.500, 'knee'), (-.448, 'shin'), *[(-a, b) for a, b in shin[1:]]); bulge('calf', A['calf'], (.060, .035, .075), .8)
     elif part == 'boots': t_ = ss(-.085, -.128, y); chain(-low, *[(-a, b) for a, b in shin[1:]], w=1 - t_); lr('toe', t_)
@@ -111,6 +111,8 @@ def build_part(part):
             select(h); q = coords(h); q[:, 0] = abs(q[:, 0]); under = body.skull(q) < -.0012; h.data.vertices.foreach_set('select', under); h.data.edges.foreach_set('select', [False] * len(h.data.edges)); h.data.polygons.foreach_set('select', [False] * len(h.data.polygons))
             bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.delete(type='VERT'); bpy.ops.object.mode_set(mode='OBJECT')
         l = body.collar('kerah', 52, 9) if part == 'kerah' else lowpoly(h, tris, part); P = coords(l)
+        if part == 'arms':      # kulit di dalam lengan baju dikecilkan supaya tidak menembus kain saat bahu berputar, juga setelah disederhanakan untuk jarak jauh
+            s = np.where(P[:, :1] < 0, -1, 1) * (1, 0, 0) + (0, 1, 1); q = P * s - A['shoulder']; t = q @ ARM; axis = t[:, None] * ARM; P = ((axis + (q - axis) * (1 - .12 * ss(SLEEVE + .004, SLEEVE - .050, t))[:, None] + A['shoulder']) * s).astype(np.float32); l.data.vertices.foreach_set('co', P.ravel()); l.data.update()
         l.data.calc_loop_triangles(); tr = np.array([t.vertices for t in l.data.loop_triangles]); assert np.einsum('ij,ij->i', P[tr[:, 0]], np.cross(P[tr[:, 1]], P[tr[:, 2]])).sum() > 0, part + ' terbalik'
         l.data.attributes.new('_zona', 'FLOAT', 'POINT').data.foreach_set('value', zone(part, P))
         bobot(l, part)
@@ -686,7 +688,7 @@ def grounded(f):
     return g
 def clips():      # langkah disimpan sebagai satu siklus = 1 detik (60 bingkai); lajunya diatur strides.json
     n = lambda f, T: (T, grounded(lambda t: f(t / T)))
-    return dict(idle=n(idle, 4.), **{k: (1., gait(**g)) for k, g in GAIT.items()}, ready=n(ready, 1.3), shuffle=n(shuffle, 17 / 30), **{k: (T, grounded(f)) for k, (T, f) in ONCE.items()})
+    return dict(idle=n(idle, 4.), diamsantai=n(diamsantai, 7.), diampinggang=n(diampinggang, 6.), diamsiap=n(diamsiap, 1.1), **{k: (1., gait(**g)) for k, g in GAIT.items()}, ready=n(ready, 1.3), shuffle=n(shuffle, 17 / 30), **{k: (T, grounded(f)) for k, (T, f) in ONCE.items()})
 def animate(rig):
     fps = 60; bpy.context.scene.render.fps = fps; bpy.context.scene.frame_start = 0; rig.animation_data_create()
     for tr in list(rig.animation_data.nla_tracks): rig.animation_data.nla_tracks.remove(tr)

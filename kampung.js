@@ -1,5 +1,6 @@
 // Kampung di sekitar lapangan: gawang bambu, spanduk, tenda panitia, warung, rumah, pohon, langit sore, dan angin.
 import * as THREE from 'three';
+import { RINGAN } from './ringan.js';
 import { HALF_X, HALF_Z, GOAL_HALF } from './game.js';
 import { maps, kenaBayang, DIAM, JALAN } from './pitch.js';
 import { acak, atlas, jaring, spanduk, SPANDUK, SPANDUK_UKURAN } from './lukis.js';
@@ -200,12 +201,12 @@ export function createKampung(gltf, scene, anisotropy, renderer) {
     const l = new THREE.DirectionalLight(0xffe2b8, 3.9), k = l.shadow.camera; l.castShadow = true; l.target.position.set(x, 0, z); l.position.copy(l.target.position).addScaledVector(ARAH, 120);
     Object.assign(k, { left: -lebar / 2, right: lebar / 2, top: tinggi / 2, bottom: -tinggi / 2, near: 10, far: 230 }); return l;
   };
-  const panggang = new THREE.Scene(), tetap = surya(208, 128, 0, -16); tetap.shadow.mapSize.set(4096, 2560); tetap.shadow.bias = -0.0002;
+  const panggang = new THREE.Scene(), tetap = surya(208, 128, 0, -16); tetap.shadow.mapSize.set(RINGAN ? 2048 : 4096, RINGAN ? 1280 : 2560); tetap.shadow.bias = -0.0002;
   panggang.add(root, tetap, tetap.target); renderer.render(panggang, new THREE.PerspectiveCamera(1, 1, 0.1, 0.2));
   DIAM.bayangDiam.value = tetap.shadow.map.depthTexture; DIAM.matriksDiam.value.copy(tetap.shadow.matrix);
   root.traverse((m) => { m.castShadow = false; });
   const sun = surya(86, 53.7, 0, 0); sun.shadow.mapSize.set(2048, 1280);
-  root.add(langit(), sun, sun.target, new THREE.HemisphereLight(0xa9c9f2, 0x8f6c48, 0.75));
+  const kubah = langit(); root.add(kubah, sun, sun.target, new THREE.HemisphereLight(0xa9c9f2, 0x8f6c48, 0.75));
 
   // ---- gawang dan jaring ----
   const kayu = diam(padat.clone()); kayu.bumpMap = map; kayu.bumpScale = 1.2; kayu.roughness = 0.68;
@@ -219,7 +220,7 @@ export function createKampung(gltf, scene, anisotropy, renderer) {
   const kanan = new THREE.Vector3(ARAH.z, 0, -ARAH.x).normalize(), atas = new THREE.Vector3().crossVectors(ARAH, kanan), titik = new THREE.Vector3();
   let siaran = true;
   return {
-    root, sun,
+    root, sun, langit: kubah, arah: ARAH,
     hideNear(on, luas = on) { // luas: bayangan menutupi separuh lapangan (kamera siaran dan kamera mata), bukan hanya sekitar pelaku
       dekat.visible = !on; if (siaran === luas) return;
       siaran = luas; const [w, h] = luas ? [86, 53.7] : [36, 22.5]; Object.assign(sun.shadow.camera, { left: -w / 2, right: w / 2, top: h / 2, bottom: -h / 2 }); sun.shadow.camera.updateProjectionMatrix();

@@ -36,10 +36,10 @@ export const tenagaOtomatis = (d) => clamp(0.32 + d * 0.013, 0.35, 0.72);
 
 // Kecepatan awal bola. sulit: 0 = nyaman. dasar: sebaran dasar penendangnya (radian). pagar: ada pagar betis yang harus dilewati.
 // kuat: pengali laju dari status tenaga tembakan.
-export function tendang(ball, s, { aimZ, power = 0, gaya = '', kuat = 1 }, sulit, dasar, pagar, bell) {
+export function tendang(ball, s, { aimZ, power = 0, gaya = '', kuat = 1, tinggi }, sulit, dasar, pagar, bell) {
   const G = GAYA[gaya], x = s * (HALF_X + 0.3), z = aimZ * (GOAL_HALF - G.tepi), d = hypot(x - ball.x, z - ball.z), pw = power || tenagaOtomatis(d);
-  const lebih = max(0, pw - G.merah) / 0.18, v = kuat * (power || gaya ? lerp(...G.laju, pw) : clamp(19 + d * 0.4, 21, 29)), loose = d * dasar * G.sebar * (1 + 0.8 * (sulit + 1.4 * lebih));
-  const high = (power || gaya ? lerp(...G.tinggi, pw) : 0.4 + 0.8 * abs(aimZ)) + 1.7 * lebih;
+  const lebih = max(0, pw - G.merah) / 0.18, v = kuat * (power || gaya ? lerp(...G.laju, pw) : clamp(19 + d * 0.4, 21, 29)), loose = d * dasar * G.sebar * (tinggi ? 0.7 : 1) * (1 + 0.8 * (sulit + 1.4 * lebih));
+  const high = (tinggi ?? (power || gaya ? lerp(...G.tinggi, pw) : 0.4 + 0.8 * abs(aimZ))) + 1.7 * lebih;
   const t = gaya === 'chip' ? 0.75 + d / 22 : d / v * (1 + 0.0045 * d) * (pagar && gaya !== 'drive' ? 1.3 : 1), curl = gaya === 'curl' ? -(sign(aimZ) || 1) * s * 0.42 * clamp(d / 20, 0.45, 1) / t : 0;
   return { ...solve(ball, { x, y: max(BALL_R + 0.03, high + loose * G.tegak * bell()), z: z + loose * bell() }, t, { curl, spin: G.putar }), curl, spin: G.putar };
 }

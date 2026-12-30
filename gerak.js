@@ -27,6 +27,11 @@ const ONCE = {
   badan: { masuk: 0.03, keluar: 0.08, tapak: true, fase: 0, tangan: [[0, 'kepal', 'kepal']] }, siku: { masuk: 0.03, keluar: 0.08, tapak: true, fase: 0, tangan: [[0, 'kepal', 'kepal']] }, overhand: { masuk: 0.035, keluar: 0.09, tapak: true, fase: 0, tangan: [[0, 'kepal', 'kepal']] }, balik: { masuk: 0.035, keluar: 0.09, fase: 0, tangan: [[0, 'kepal', 'kepal']] },
   betis: { masuk: 0.035, keluar: 0.09, tapak: true, fase: 0.5, tangan: [[0, 'kepal', 'setengah']] }, lutut: { masuk: 0.035, keluar: 0.09, tapak: true, fase: 0.5, tangan: [[0, 'mekar', 'mekar'], [0.12, 'genggam', 'genggam'], [0.34, 'setengah', 'setengah']] }, depan: { masuk: 0.035, keluar: 0.09, tapak: true, fase: 0.5, tangan: [[0, 'setengah', 'setengah']] },
   sabit: { masuk: 0.035, keluar: 0.09, tapak: true, fase: 0.5, tangan: [[0, 'kepal', 'setengah']] }, putar: { masuk: 0.035, keluar: 0.1, fase: 0.5, tangan: [[0, 'setengah', 'setengah']] },
+  // Gerak silat (gerak_silat.py).
+  tangkis: { masuk: 0.035, keluar: 0.1, tapak: true, fase: 0, tangan: [[0, 'kepal', 'kepal']] }, tangkiskena: { masuk: 0.015, keluar: 0.08, tapak: true, fase: 0, tangan: [[0, 'kepal', 'kepal']] }, tepisan: { masuk: 0.02, keluar: 0.09, tapak: true, fase: 0, tangan: [[0, 'rata', 'kepal'], [0.4, 'kepal', 'kepal']] },
+  upperkiri: { masuk: 0.035, keluar: 0.09, tapak: true, fase: 0, tangan: [[0, 'kepal', 'kepal']] }, upperganda: { masuk: 0.035, keluar: 0.1, tapak: true, fase: 0, tangan: [[0, 'kepal', 'kepal']] }, upperputar: { masuk: 0.035, keluar: 0.1, fase: 0, tangan: [[0, 'kepal', 'kepal']] }, upperlompat: { masuk: 0.03, keluar: 0.1, fase: 0.6, tangan: [[0, 'kepal', 'kepal'], [0.72, 'mekar', 'mekar']] },
+  sambar: { masuk: 0.05, keluar: 0.1, fase: 0.6, tangan: [[0, 'genggam', 'genggam'], [0.8, 'rata', 'mekar'], [1.2, 'lemas', 'lemas']] }, disambar: { masuk: 0.05, keluar: 0.08, fase: 0.6, baring: [1.02, 1.18], tangan: [[0, 'mekar', 'mekar'], [0.84, 'rata', 'rata'], [1.6, 'lemas', 'lemas']] },
+  lututmaut: { masuk: 0.035, keluar: 0.1, tapak: true, fase: 0.6, tangan: [[0, 'mekar', 'mekar'], [0.16, 'kepal', 'kepal'], [0.6, 'mekar', 'mekar']] }, tornado: { masuk: 0.04, keluar: 0.1, fase: 0.6, tangan: [[0, 'kepal', 'kepal'], [0.4, 'bilah', 'bilah'], [0.8, 'mekar', 'mekar']] }, guntingatas: { masuk: 0.04, keluar: 0.1, fase: 0.6, tangan: [[0, 'mekar', 'mekar'], [0.2, 'bilah', 'bilah'], [0.7, 'mekar', 'mekar']] },
   // Akibatnya. baring: [dari, sampai] bagian klip saat tergeletak, diregangkan kalau korban lebih lama bangun.
   flinch: { masuk: 0.02, keluar: 0.1, atas: true, tangan: [[0, 'mekar', 'mekar']] }, stagger: { masuk: 0.03, keluar: 0.1, tapak: true, fase: 0.1, tangan: [[0, 'mekar', 'mekar'], [0.3, 'mekar', 'lemas']] },
   blown: { masuk: 0.025, keluar: 0.09, fase: 0.6, baring: [0.84, 1.1], tangan: [[0, 'mekar', 'mekar'], [0.42, 'rata', 'rata'], [0.86, 'rata', 'lemas'], [1.66, 'lemas', 'lemas']] },
@@ -44,6 +49,12 @@ const ONCE = {
   dorongbangkit: { masuk: 0.05, keluar: 0.09, fase: 0.6, tangan: [[0, 'rata', 'rata'], [0.46, 'mekar', 'mekar'], [0.7, 'lemas', 'lemas']] }, merangkak: { masuk: 0.07, keluar: 0.1, fase: 0.6, tangan: [[0, 'rata', 'rata'], [0.76, 'rata', 'genggam'], [1.06, 'mekar', 'lemas']] },
   putarbalik: { masuk: 0.085, keluar: 0.08, tapak: true, fase: 0.39, tangan: [[0, 'mekar', 'mekar'], [0.32, 'lari', 'lari']] },
   block: { masuk: 0.03, keluar: 0.07, atas: true, tangan: [[0, 'mekar', 'mekar']] }, hop: { masuk: 0.035, keluar: 0.05, tapak: true, awal: 0.15, fase: 0.5, tangan: [[0, 'mekar', 'mekar']] },
+  // Umpan silang dan sundulan (gerak_udara.py).
+  silang: { masuk: 0.045, keluar: 0.08, tapak: true, awal: 0.93, fase: 0.55, tangan: [[0, 'mekar', 'setengah'], [0.5, 'lemas', 'lemas']] }, sundultukik: { masuk: 0.035, keluar: 0.07, tapak: true, fase: 0.5, tangan: [[0, 'mekar', 'mekar'], [0.24, 'kepal', 'kepal'], [0.5, 'lemas', 'lemas']] },
+  sundullirik: { masuk: 0.035, keluar: 0.07, tapak: true, fase: 0.5, tangan: [[0, 'setengah', 'mekar']] }, sundulsapu: { masuk: 0.035, keluar: 0.07, tapak: true, fase: 0.5, tangan: [[0, 'setengah', 'setengah'], [0.2, 'mekar', 'mekar']] }, sundulterbang: { masuk: 0.03, keluar: 0.09, fase: 0.6, tangan: [[0, 'mekar', 'mekar'], [0.3, 'rata', 'rata'], [1.2, 'lemas', 'lemas']] },
+  // Selingan saat berdiri jauh dari bola (gerak_diam.py).
+  betulkaos: { masuk: 0.12, keluar: 0.12, tapak: true, tangan: [[0, 'lemas', 'lemas'], [0.3, 'genggam', 'genggam'], [1.4, 'lemas', 'lemas']] }, kauskaki: { masuk: 0.12, keluar: 0.12, tapak: true, tangan: [[0, 'lemas', 'lemas'], [0.5, 'genggam', 'genggam'], [1.5, 'lemas', 'lemas']] }, regangpaha: { masuk: 0.12, keluar: 0.12, tapak: true, tangan: [[0, 'mekar', 'lemas'], [0.7, 'mekar', 'genggam'], [2.2, 'lemas', 'lemas']] },
+  lapkeringat: { masuk: 0.12, keluar: 0.12, atas: true, tangan: [[0, 'lemas', 'setengah'], [1.1, 'lemas', 'mekar'], [1.4, 'lemas', 'lemas']] }, tepukan: { masuk: 0.12, keluar: 0.12, atas: true, tangan: [[0, 'rata', 'rata'], [1.3, 'lemas', 'lemas']] }, loncatkecil: { masuk: 0.1, keluar: 0.1, tapak: true, tangan: [[0, 'setengah', 'setengah']] }, putarbahu: { masuk: 0.12, keluar: 0.12, tapak: true, tangan: [[0, 'setengah', 'lemas']] },
   header: { masuk: 0.035, keluar: 0.06, tapak: true, fase: 0.5, tangan: [[0, 'setengah', 'setengah']] }, throw: { masuk: 0.05, keluar: 0.09, tapak: true, siap: 0.25, tangan: [[0, 'genggam', 'genggam'], [0.55, 'mekar', 'mekar'], [0.8, 'lemas', 'lemas']] },
   catch: { masuk: 0.03, keluar: 0.1, tapak: true, tangan: [[0, 'mekar', 'mekar'], [0.2, 'genggam', 'genggam']] }, dive: { masuk: 0.03, keluar: 0.09, tangan: [[0, 'mekar', 'mekar'], [0.66, 'genggam', 'genggam']] },
   terbang: { masuk: 0.03, keluar: 0.09, tangan: [[0, 'mekar', 'mekar'], [0.84, 'genggam', 'genggam']] }, jatuh: { masuk: 0.025, keluar: 0.09, tangan: [[0, 'mekar', 'mekar'], [0.5, 'genggam', 'genggam']] }, bangun: { masuk: 0.05, keluar: 0.12, tangan: [[0, 'rata', 'lemas'], [0.36, 'mekar', 'mekar']] }, bangunbola: { masuk: 0.05, keluar: 0.12, tangan: [[0, 'genggam', 'genggam']] },
@@ -58,13 +69,23 @@ const ONCE = {
   henti: { masuk: 0.09, keluar: 0.08, tapak: true, fase: 0.85, tangan: [[0, 'mekar', 'lemas'], [0.42, 'mekar', 'mekar'], [0.7, 'bilah', 'bilah']] }, kecoh: { masuk: 0.05, keluar: 0.09, tapak: true, fase: 0.1, tangan: [[0, 'mekar', 'mekar']] }, minta: { masuk: 0.08, keluar: 0.14, atas: true, tangan: [[0, 'rata', 'mekar'], [0.7, 'lemas', 'lemas']] },
   // Wasit.
   wtunjuk: { masuk: 0.07, keluar: 0.14, atas: true, tangan: [[0, 'lemas', 'genggam'], [0.45, 'rata', 'genggam'], [1.2, 'lemas', 'lemas']] }, watas: { masuk: 0.07, keluar: 0.14, atas: true, tangan: [[0, 'lemas', 'genggam'], [0.6, 'lemas', 'rata'], [1.7, 'lemas', 'lemas']] }, wtiup: { klip: 'wtunjuk', masuk: 0.07, keluar: 0.14, atas: true, tangan: [[0, 'lemas', 'genggam'], [0.45, 'rata', 'genggam'], [1.1, 'lemas', 'lemas']] }, wlanjut: { masuk: 0.07, keluar: 0.14, atas: true, tangan: [[0, 'rata', 'rata']] }, wbahu: { masuk: 0.08, keluar: 0.14, atas: true, tangan: [[0, 'mekar', 'mekar'], [1, 'lemas', 'lemas']] },
+  wkartu: { masuk: 0.07, keluar: 0.14, atas: true, tangan: [[0, 'lemas', 'genggam'], [0.72, 'lemas', 'genggam'], [0.98, 'tunjuk', 'genggam'], [1.7, 'lemas', 'lemas']] },
+  // Penonton yang mengamuk dan yang dikejarnya: badan atas saja, kakinya tetap berlari.
+  joget: { masuk: 0.16, keluar: 0.16, tapak: true, ulang: true, tangan: [[0, 'jempol', 'jempol']] }, marah: { masuk: 0.12, keluar: 0.14, atas: true, ulang: true, tangan: [[0, 'kepal', 'kepal']] }, takut: { masuk: 0.1, keluar: 0.14, atas: true, ulang: true, tangan: [[0, 'mekar', 'mekar']] },
+  // Menerima bola tinggi, menggesek, menjepit (gerak_dewa.py); memegang dan menahan bola.
+  dadaloncat: { masuk: 0.03, keluar: 0.09, lari: 'dada', batas: 5, tangan: [[0, 'mekar', 'mekar'], [0.4, 'lemas', 'lemas']] }, kuraloncat: { masuk: 0.035, keluar: 0.09, tapak: true, lari: 'sambut', batas: 3.6, tangan: [[0, 'mekar', 'mekar'], [0.4, 'lemas', 'lemas']] },
+  gesek: { masuk: 0.04, keluar: 0.09, tapak: true, lari: 'sambut', batas: 3.4, tangan: [[0, 'mekar', 'mekar'], [0.36, 'lemas', 'lemas']] }, jepit: { masuk: 0.035, keluar: 0.08, tapak: true, lari: 'sambut', batas: 4.6, fase: 0.05, tangan: [[0, 'mekar', 'mekar'], [0.3, 'lari', 'lari']] },
+  atur: { masuk: 0.12, keluar: 0.14, atas: true, tangan: [[0, 'rata', 'rata'], [1.2, 'lemas', 'lemas']] }, arah: { masuk: 0.1, keluar: 0.14, atas: true, tangan: [[0, 'tunjuk', 'lemas'], [1.1, 'lemas', 'lemas']] },
+  kpantul: { masuk: 0.08, keluar: 0.1, atas: true, tangan: [[0, 'genggam', 'genggam'], [0.22, 'rata', 'rata'], [0.6, 'genggam', 'genggam']] }, ktunjuk: { masuk: 0.08, keluar: 0.1, atas: true, tangan: [[0, 'genggam', 'genggam'], [0.24, 'genggam', 'rata'], [1, 'genggam', 'genggam']] },
   // Jurus pamungkas.
+  ptapi: { masuk: 0.06, keluar: 0.1, fase: 0, tangan: [[0, 'mekar', 'mekar'], [0.6, 'kepal', 'kepal'], [1.15, 'mekar', 'mekar'], [1.6, 'rata', 'rata'], [2.05, 'lemas', 'lemas']] }, phapi: { masuk: 0.06, keluar: 0.1, fase: 0, tangan: [[0, 'mekar', 'mekar'], [0.7, 'kepal', 'kepal'], [1.8, 'mekar', 'kepal'], [2.2, 'lemas', 'lemas']] },
+  pdewa: { masuk: 0.06, keluar: 0.12, fase: 0, tangan: [[0, 'mekar', 'mekar'], [0.56, 'genggam', 'genggam'], [2.62, 'mekar', 'mekar'], [3.5, 'rata', 'rata'], [4.2, 'bilah', 'kepal'], [5.1, 'mekar', 'kepal']] },
   ptopan: { masuk: 0.06, keluar: 0.1, fase: 0, tangan: [[0, 'mekar', 'mekar'], [0.5, 'bilah', 'bilah'], [0.9, 'kepal', 'kepal'], [1.4, 'bilah', 'bilah']] }, papi: { masuk: 0.06, keluar: 0.1, fase: 0, tangan: [[0, 'kepal', 'kepal'], [0.8, 'mekar', 'mekar'], [1.3, 'kepal', 'kepal']] }, pseribu: { masuk: 0.06, keluar: 0.1, fase: 0.5, tangan: [[0, 'mekar', 'mekar'], [1, 'bilah', 'bilah'], [1.2, 'mekar', 'mekar'], [1.7, 'lemas', 'lemas']] },
   plaser: { masuk: 0.06, keluar: 0.1, fase: 0, tangan: [[0, 'rata', 'kepal'], [1.2, 'bilah', 'kepal']] }, patom: { masuk: 0.06, keluar: 0.1, fase: 0, tangan: [[0, 'mekar', 'mekar'], [1.2, 'kepal', 'kepal'], [1.6, 'mekar', 'mekar']] }, pbadai: { masuk: 0.06, keluar: 0.12, fase: 0, tangan: [[0, 'bilah', 'bilah'], [0.86, 'rata', 'rata'], [1.4, 'lemas', 'lemas']] },
   celebrate: { masuk: 0.08, keluar: 0.12, ulang: true, tangan: [[0, 'kepal', 'kepal'], [1.72, 'mekar', 'mekar'], [2.45, 'mekar', 'tunjuk']] }, dejected: { masuk: 0.16, keluar: 0.12, tapak: true, ulang: true, tangan: [[0, 'lemas', 'lemas']] },
 };
 // Cara bangkit menurut keadaan akhir jatuhnya, rasa sakit, dan sisa waktu tergeletak: yang segar melenting, yang babak belur bangun tertatih. null = bangkit bawaan klip jatuhnya.
-const TELUNGKUP = ['trip', 'terjungkal', 'tersungkur', 'curlp', 'dibantingb'], DEMPET = 1.2; // DEMPET: klip bangkit boleh dipercepat paling banyak sekian kali
+const TELUNGKUP = ['trip', 'terjungkal', 'tersungkur', 'curlp', 'dibantingb', 'disambar'], DEMPET = 1.2; // DEMPET: klip bangkit boleh dipercepat paling banyak sekian kali
 export function pilihBangkit(jatuh, sakit, sisa, undi, lama) {
   const calon = (TELUNGKUP.includes(jatuh) ? [['dorongbangkit', 1.4 - 1.6 * sakit], ['merangkak', 0.3 + 1.6 * sakit]] : [['lenting', 1 - 1.5 * sakit], ['satulutut', 1], ['dudukrusuk', 0.2 + 1.8 * sakit]]).concat([[null, 0.5]]).filter(([n, w]) => w > 0 && (!n || lama(n) <= sisa * DEMPET));
   let r = undi * calon.reduce((a, [, w]) => a + w, 0); return calon.find(([, w]) => (r -= w) <= 0)?.[0] ?? null;
@@ -84,7 +105,7 @@ const q1 = quat(), q2 = quat(), q3 = quat(), v1 = vec();
 // Sikap jari, derajat: tekuk pangkal & tengah untuk telunjuk, tengah, manis, kelingking; bentang; jempol: menyeberangi telapak, merapat, tekuk pangkal, tekuk ujung.
 const TANGAN = {
   lemas: [12, 20, 17, 25, 21, 29, 25, 31, 0, 8, 4, 8, 14], lari: [36, 54, 42, 60, 46, 63, 48, 62, -1.1, 24, 8, 16, 30], setengah: [44, 64, 49, 70, 53, 72, 55, 70, -1.3, 28, 4, 12, 36], bilah: [3, 8, 5, 10, 8, 12, 12, 16, -1.4, 8, 14, 2, 6],
-  kepal: [86, 108, 88, 109, 89, 108, 88, 104, -1.9, 44, -14, 36, 88], rata: [-9, -10, -9, -11, -9, -11, -10, -11, 0.5, -8, -6, -4, -8], mekar: [3, 12, 3, 11, 5, 13, 7, 16, 1.1, -10, -14, 0, 8], genggam: [14, 26, 15, 26, 17, 28, 20, 28, 0.9, 16, -14, 8, 12], tunjuk: [-2, 0, 86, 107, 88, 107, 87, 103, -1.5, 46, -8, 34, 84],
+  jempol: [84, 106, 86, 107, 87, 106, 86, 102, -1.9, -10, -10, -6, -10], kepal: [86, 108, 88, 109, 89, 108, 88, 104, -1.9, 44, -14, 36, 88], rata: [-9, -10, -9, -11, -9, -11, -10, -11, 0.5, -8, -6, -4, -8], mekar: [3, 12, 3, 11, 5, 13, 7, 16, 1.1, -10, -14, 0, 8], genggam: [14, 26, 15, 26, 17, 28, 20, 28, 0.9, 16, -14, 8, 12], tunjuk: [-2, 0, 86, 107, 88, 107, 87, 103, -1.5, 46, -8, 34, 84],
 };
 const JARI = ['index', 'middle', 'ring', 'pinky'], BUKA = [-7.5, -1.7, 4.6, 12];
 
@@ -180,7 +201,7 @@ function createFlesh(bone, bones) {
     for (const s of sides) {
       const at = (b) => q1.fromArray(pose, b * 4); let a, bend;
       a = untwist(at(s.arm + 1), s.along.arm, q2); s.delt.quaternion.copy(half(q3.copy(q2))); s.armTw.quaternion.copy(q2).multiply(q3.setFromAxisAngle(s.along.arm, a * 0.45));
-      half(at(s.arm + 2)); s.elbow.quaternion.copy(q1); bend = 1 - q1.w; s.bicep.scale.setScalar(1 + bend * 0.7);
+      half(at(s.arm + 2)); s.elbow.quaternion.copy(q1); bend = 1 - q1.w; s.bicep.scale.setScalar(1 + bend * 0.9); s.elbow.scale.setScalar(1 + bend * 0.15); // siku yang menekuk tidak menciut
       a = untwist(at(s.arm + 3), s.along.fore, q2); s.foreTwA.quaternion.setFromAxisAngle(s.along.fore, a * 0.34); s.foreTwB.quaternion.setFromAxisAngle(s.along.fore, a * 0.72); s.wrist.quaternion.copy(half(q2)).multiply(q3.setFromAxisAngle(s.along.fore, a * 0.95));
       a = untwist(at(s.leg), s.along.thigh, q2); s.hip.quaternion.copy(half(q3.copy(q2))); s.thighTw.quaternion.copy(q2).multiply(q3.setFromAxisAngle(s.along.thigh, a * 0.5));
       half(at(s.leg + 1)); s.knee.quaternion.copy(q1); s.patella.quaternion.copy(q1); bend = 1 - q1.w; // tempurung meluncur turun ke lekuk paha saat lutut menekuk
@@ -251,8 +272,10 @@ export function createMotion(body, clips, strides, index) {
   // Langkah khusus, dicampur di atas langkah biasa. w: bobotnya sekarang; semuanya sefase (0 = kaki kiri mendarat), jadi boleh dicampur berapa pun.
   const khusus = ['pacu', 'rem', 'giring', 'giringlari'].map((k) => ({ clip: clips[k], ...strides[k], w: 0 })), [PACU, REM, GIRING, GLARI] = khusus, BAKU = { irama: 1, lengan: 0.05, bungkuk: 0, liar: 0 }, ledak = [0, 0], kekang = [0, 0], ragam = [0, 0], ragamB = [0, 0];
   const pola = { ...POLA.silih }; let polaKini = POLA.silih, potong = null, putar = null, balik = null, ikut = 24, jeda = 0; // potong: belokan tajam yang sedang dimainkan { G, sisi, laju }
+  // Arah tiap sentuhan: bola tidak selalu lurus ke depan, melainkan ke arah yang akan dituju, sedikit terpuntir oleh sisi kaki, lebih pendek saat ditempel, dan meloncat kecil di tanah bergelombang.
+  const sentuh = { ke: -1, n: 0, sudut: 0, lama: 0, panjang: 1, loncat: 0 };
   let tumpu = 0.5, gayaBola = BAKU, acakLangkah = [0, 0]; // ragam: tiap langkah sedikit berbeda dari langkah sebelumnya
-  const st = { phase: (index * 0.618) % 1, clock: index * 1.7, speed: 0, step: 0, id: 0, once: null, t: 0, go: 0, march: false, side: 0, jaga: [0, 0], yaw: null, look: 0, gaze: 0, mood: 0, vx: 0, vz: 0, half: 0.05, bx: 0, bz: 0, satu: 0, usia: 0, bangkit: null, ganti: false };
+  const st = { phase: (index * 0.618) % 1, clock: index * 1.7, speed: 0, step: 0, id: 0, once: null, t: 0, go: 0, march: false, side: 0, jaga: [0, 0], yaw: null, look: 0, gaze: 0, mood: 0, vx: 0, vz: 0, half: 0.05, bx: 0, bz: 0, by: 0, puntir: 0, satu: 0, usia: 0, bangkit: null, ganti: false };
   const lean = [0, 0], pitch = [0, 0], crouch = [0, 0], twist = [0, 0], hurry = [0, 0], free = [1, 0], sideways = [0, 0], along = [1, 0], drive = [0, 0], carry = [0, 0], hold = [0, 0], sole = [0, 0], swerve = [0, 0], nyeri = [0, 0], seret = [0, 0], lebar = [0, 0], letih = [0, 0], belokan = [0, 0];
   // Menggiring: tiap lengan pegas yang masih berayun. angkat: terdorong naik oleh kaki seberang yang menyentuh bola; lindung: menjulur ke arah penjaga; kibas: pergelangan tertinggal di belakang ayunan lengan bawah.
   const angkat = [[0, 0], [0, 0]], lindung = [[0, 0], [0, 0]], kibas = [[0, 0], [0, 0]], tekuk = [[0, 0], [0, 0]], sikuDulu = [0, 0];
@@ -260,6 +283,20 @@ export function createMotion(body, clips, strides, index) {
   const locks = LEGS.map(() => ({ on: false, fresh: true, x: 0, z: 0, yaw: 0, wx: 0, wz: 0, ox: [0, 0], oz: [0, 0], oy: [0, 0], lift: [0, 0], need: 0, air: [1, 0], k: 0, kaki: [0.8, 0], kurang: 0 })), turun = [0, 0]; // kaki: panjang pinggul ke pergelangan; kurang: sisa jarak telapak ke pijakannya; turun: panggul merendah supaya tetap sampai
   // pose: tujuan; now & old: hasil sambungan bingkai ini dan sebelumnya; off & vel: selisih sambungan yang sedang meluruh; out: pose akhir; seen: pose akhir sebelumnya (untuk pemain jauh)
   const [pose, now, old, out, soon, tmp, seen, siap] = Array.from({ length: 8 }, () => new Float32Array(SIZE)), off = new Float32Array(N * 3 + 3), vel = new Float32Array(N * 3 + 3), goal = [new Float32Array(13), new Float32Array(13)];
+  // Berdiri: sikapnya berganti-ganti, sebagian dicerminkan, dan jauh dari bola diselingi gerakan kecil. Bola dekat = siap menerima.
+  const diam = { a: 'idle', b: 'idle', fa: false, fb: false, w: 1, sisa: 1 + 2 * (own(41) + 1), jeda: 6 + 5 * own(43), n: 0, siap: false, selingan: false }, diri = new Float32Array(SIZE);
+  const undi = (a) => a[Math.floor((own(++diam.n * 5.3 + 47) + 1) / 2 * a.length) % a.length];
+  function sikap(into, nama, balik, jam) { const c = clips[nama]; sample(into, c, (jam / c.time) % 1, true); if (balik) flip(into); }
+  function berdiri(into, jam) { sikap(into, diam.b, diam.fb, jam); if (diam.w < 0.999) { sikap(diri, diam.a, diam.fa, jam); mix(into, diri, into, smooth(0, 1, diam.w)); } }
+  function pilihDiam(p, jauh, dt) {
+    if (diam.selingan && (st.speed > 0.5 || p.action || p.siaga || p.bawa || jauh < 12)) { diam.selingan = false; st.once = null; } // bola datang: selingannya ditinggalkan
+    if (diam.selingan && !st.once) diam.selingan = false;
+    diam.siap = !p.bawa && !p.hold && jauh < (diam.siap ? 19 : 15); diam.w = min(1, diam.w + dt / 0.65);
+    if (st.go > 0.3 || st.once) return; diam.sisa -= dt;
+    const pokok = p.bawa || p.hold ? 'idle' : diam.siap ? 'diamsiap' : '';
+    if (diam.w >= 1 && (pokok ? diam.b !== pokok : diam.sisa <= 0 || diam.b === 'diamsiap')) { const b = pokok || undi((p.stamina ?? 1) < 0.65 ? ['diampinggang', 'diampinggang', 'diamsantai'] : ['idle', 'diamsantai', 'diamsantai', 'diampinggang'].filter((n) => n !== diam.b)); Object.assign(diam, { a: diam.b, fa: diam.fb, b, fb: !pokok && own(diam.n * 3.1 + 5) > 0, w: 0, sisa: 5 + 2.5 * (own(diam.n * 7.9) + 1) }); }
+    if (!pokok && diam.w >= 1 && !p.action && !p.siaga && !p.move && st.go < 0.05 && jauh > 20 && (diam.jeda -= dt) <= 0) { st.once = undi(['betulkaos', 'kauskaki', 'regangpaha', 'lapkeringat', 'tepukan', 'loncatkecil', 'putarbahu']); st.flip = own(diam.n * 2.3) > 0; st.t = 0; st.pace = 1; st.laju = null; diam.selingan = true; diam.jeda = 11 + 6 * own(diam.n * 9.1); }
+  }
   let rate = 0, lastDt = 1 / 60, held = 0, armAxis = [vec().crossVectors(bones[ARMS[0] + 3].position, vec(0, -1, 0)).normalize(), vec().crossVectors(bones[ARMS[1] + 3].position, vec(0, -1, 0)).normalize()];
 
   const klip = (name) => clips[ONCE[name].klip || name];
@@ -272,7 +309,7 @@ export function createMotion(body, clips, strides, index) {
   const turn = (a, b, axis, angle) => q1.setFromAxisAngle(axis, angle).multiply(q2.fromArray(a, b * 4)).toArray(a, b * 4);
   // Pose tujuan sekian detik dari sekarang (ahead hanya dipakai untuk mengetahui lajunya).
   function aim(into, p, ahead) {
-    const once = st.once && ONCE[st.once], clip = st.once && klip(st.once), phase = (((st.phase + rate * ahead) % 1) + 1) % 1, rest = ((st.clock + ahead) / clips.idle.time) % 1;
+    const once = st.once && ONCE[st.once], clip = st.once && klip(st.once), phase = (((st.phase + rate * ahead) % 1) + 1) % 1, rest = st.clock + ahead;
     if (!once || once.atas) {
       const jaga = clamp(st.jaga[0], 0, 1);
       if (jaga < 0.999) {
@@ -286,11 +323,11 @@ export function createMotion(body, clips, strides, index) {
         if (letih[0] > 0.01) { turn(into, UPPER, X, 0.07 * letih[0]); turn(into, UPPER + 1, X, 0.05 * letih[0] * (1 + 0.5 * sin(TAU * 0.9 * (st.clock + ahead)))); turn(into, HEAD, X, -0.06 * letih[0]); }
         if (carry[0] > 0.01) for (let i = 0; i < 2; i++) { turn(into, ARMS[i] + 1, Y, (i ? 1 : -1) * (gayaBola.lengan + 0.18 * min(1, abs(swerve[0]) / 5) + 0.05 * ragam[0]) * carry[0]); turn(into, ARMS[i] + 2, armAxis[i], (0.05 + 0.5 * angkat[i][0] - 0.35 * lindung[i][0]) * carry[0]); turn(into, ARMS[i] + 1, X, (-0.55 * angkat[i][0] - 0.25 * lindung[i][0]) * carry[0]); turn(into, ARMS[i] + 1, Y, (i ? 1 : -1) * (0.3 * angkat[i][0] + 0.62 * lindung[i][0]) * carry[0]); turn(into, ARMS[i], Y, (i ? 1 : -1) * 0.12 * angkat[i][0] * carry[0]); } // menggiring: lengan membuka menjaga imbang, makin lebar saat berkelok
         if (kick > 0.01) { turn(into, LEGS[1] + 2, X, 0.30 * kick * smooth(4, 7, st.speed)); } // memacu: punggung kaki kanan mendorong bola
-        if (st.go < 0.999) { sample(tmp, clips.idle, rest, true); mix(into, tmp, into, st.go); }
+        if (st.go < 0.999) { berdiri(tmp, rest); mix(into, tmp, into, st.go); }
       }
       if (jaga > 0.001) { const s = jaga < 0.999 ? siap : into; sample(s, clips.ready, ((st.clock + ahead) / clips.ready.time) % 1, true); sample(tmp, clips.shuffle, phase, true); mix(s, s, tmp, smooth(0.15, 1.1, abs(st.side))); if (s === siap) mix(into, into, siap, jaga); }
     }
-    if (hold[0] > 0.01 && (!once || once.atas)) { if (p.keeper) sample(tmp, clips.catch, 1, false, UPPER); else sample(tmp, clips.throw, ONCE.throw.siap / clips.throw.time, false, UPPER); mix(into, into, tmp, min(1, hold[0]), UPPER); } // bola di tangan
+    if (hold[0] > 0.01 && (!once || once.atas)) { if (p.keeper) sample(tmp, clips.catch, 1, false, UPPER); else sample(tmp, clips.throw, ONCE.throw.siap / clips.throw.time, false, UPPER); mix(into, into, tmp, min(1, hold[0]), UPPER); if (p.keeper) { const t = st.clock + ahead; turn(into, HEAD, Z, 0.42 * hold[0] * sin(t * 1.7) * smooth(0, 0.6, abs(sin(t * 0.85)))); turn(into, UPPER + 1, Z, 0.12 * hold[0] * sin(t * 1.7 - 0.4)); } } // bola di tangan; kiper memandang ke kiri dan kanan mencari teman
     // Kesakitan: membungkuk sambil memegangi rusuk, makin jelas makin sakit; saat berlari kencang tangannya kembali mengayun.
     if (nyeri[0] > 0.01 && (!once || once.atas)) { sample(tmp, clips.nyeri, ((st.clock + ahead) / clips.nyeri.time) % 1, true, UPPER); mix(into, into, tmp, min(1, nyeri[0]), UPPER); }
     if (!once) return;
@@ -413,7 +450,7 @@ export function createMotion(body, clips, strides, index) {
     spring(nyeri, p.keeper || p.move ? 0 : 0.9 * smooth(0.3, 0.8, p.sakit || 0) * (1 - 0.65 * smooth(3, 6, speed)), 6, dt);
     if (p.kena && p.kena.n !== st.kena) { // arah dan tenaga pukulan menentukan ayunannya, jadi tidak ada dua reaksi yang sama
       const { x, z, f, jurus } = p.kena, maju = x * fx + z * fz, kiri = x * fz - z * fx, acak = sin(p.kena.n * 7.3 + index * 2.1), sisi = ['jab', 'hook', 'badan', 'balik'].includes(jurus) ? -1 : 1;
-      if (st.kena !== undefined || p.kena.n === 1) [maju - (jurus === 'upper' ? 1.1 : 0), kiri + 0.35 * acak, sisi * (0.8 + 0.4 * acak)].forEach((a, k) => { kejut[k][1] += a * f * 5; kejut[k + 3][1] += a * f * 13; });
+      if (st.kena !== undefined || p.kena.n === 1) [maju - (jurus.startsWith('upper') ? 1.1 : 0), kiri + 0.35 * acak, sisi * (0.8 + 0.4 * acak)].forEach((a, k) => { kejut[k][1] += a * f * 5; kejut[k + 3][1] += a * f * 13; });
       st.kena = p.kena.n;
     }
     // Susulan: lengan tertinggal saat melesat dan terlempar ke depan saat mengerem, melebar di tikungan; dada dan kepala lebih dulu menoleh ke arah belokan; pemain yang letih membungkuk.
@@ -423,7 +460,8 @@ export function createMotion(body, clips, strides, index) {
     // Gerakan sekali jalan dimulai, berganti, atau selesai.
     const was = st.once, id = st.id;
     st.usia += dt; st.ganti = false; if (st.laju) st.pace = st.once && st.t >= st.laju[0] && st.t < st.laju[1] ? st.laju[2] : 1;
-    if (st.once) { st.t += dt * st.pace; if ((!p.action && !potong && !putar) || (potong && !p.bawa) || (!ONCE[st.once].ulang && st.t >= klip(st.once).time)) { potong = putar = null; if (ONCE[st.once].fase !== undefined && speed > 1) st.phase = ONCE[st.once].fase + (st.flip ? 0.5 : 0); st.once = null; } }
+    if (st.once) { st.t += dt * st.pace; if ((!p.action && !potong && !putar && !diam.selingan) || (potong && !p.bawa) || (!ONCE[st.once].ulang && st.t >= klip(st.once).time)) { potong = putar = null; if (ONCE[st.once].fase !== undefined && speed > 1) st.phase = ONCE[st.once].fase + (st.flip ? 0.5 : 0); st.once = null; } }
+    pilihDiam(p, hypot(bx, bz), dt);
     // Berbelok tajam sambil menggiring: sisi luar untuk belokan sedang, sisi dalam untuk menyiku, sol untuk berbalik. Hanya tampilan; belokannya sendiri diatur aturan main.
     jeda = max(0, jeda - dt); const sudut = abs(p.belok || 0);
     if (p.bawa && !p.action && !st.once && !jeda && sudut > 0.7 && speed > 1.8 && carry[0] > 0.5) {
@@ -477,12 +515,20 @@ export function createMotion(body, clips, strides, index) {
       for (const n in pola) pola[n] = damp(pola[n], polaKini[n] * (n === 'zig' ? 1 - 0.55 * min(1, abs(swerve[0]) / 3) : 1), 7, dt); // berkelok: goyangan ke samping dikurangi
       const t = sentuhan(st.phase, st.speed, bf, pola), jalan = smooth(0.05, 0.6, st.go), sl = max(sole[0], 0), gulir = 0.035 * sin(st.clock * 2.1);
       gir.depan = lerp(lerp(bf, t.depan, g * jalan), 0.43 + gulir, sl); gir.kiri = lerp(bl + (t.kiri + 0.09 * gayaBola.liar * ragam[0]) * g * jalan, -0.13, sl); gir.pacu = t.pacu; st.satu = t.satu; gir.kena = lerp(gir.depan, t.kena, 0.75 * (1 - sl)); // kaki menunggu di titik sentuh, bukan mengejar bola yang masih bergulir
+      { const separuh = ((st.phase - SENTUH + 1) % 1) * 2, ke = pola.satu > 0.6 || gir.pacu > 0.5 ? 0 : Math.floor(separuh), u = ke || pola.satu > 0.6 || gir.pacu > 0.5 ? (pola.satu > 0.6 || gir.pacu > 0.5 ? separuh / 2 : separuh - 1) : separuh, lempang = pola.satu > 0.6 || gir.pacu > 0.5;
+        if ((lempang && u < 0.3 && sentuh.u > 0.7) || (!lempang && ke !== sentuh.ke)) { // kaki baru saja mengenai bola
+          const acak = own(++sentuh.n * 4.7 + 3), kaki = ke ? -1 : 1, rapat = p.jaga ? p.jaga[2] : 0; sentuh.ke = ke; sentuh.lama = sentuh.sudut;
+          sentuh.sudut = clamp(0.4 * (p.belok || 0) + 0.075 * swerve[0], -0.62, 0.62) + (0.13 * pola.sisi * kaki * (1 - gir.pacu) + 0.09 * acak * (1.2 - (p.s?.giring || 0))) * (1 - 0.5 * min(1, abs(swerve[0]) / 3)); if (rapat) sentuh.sudut -= 0.3 * rapat * (p.jaga[0] * fz - p.jaga[1] * fx); // ditempel: bola digeser ke sisi yang jauh dari penjaga
+          sentuh.panjang = (1 + 0.22 * own(sentuh.n * 2.9)) * (1 - 0.38 * rapat); sentuh.loncat = 0.012 + 0.05 * max(0, own(sentuh.n * 6.1)) * smooth(2, 7, speed);
+        }
+        sentuh.u = u; const pergi = max(0, t.depan - t.kena), a = lerp(sentuh.lama, sentuh.sudut, smooth(0, 0.16, u)), w = g * jalan * (1 - sl);
+        gir.depan += (pergi * (cos(a) * sentuh.panjang - 1)) * w; gir.kiri += (pergi * sentuh.panjang * 1.25 + 0.14) * sin(a) * smooth(0, 0.22, u) * (1 - smooth(0.7, 1, u)) * w; st.by = 4 * sentuh.loncat * u * (1 - u) * w; st.puntir = a * 9 * w; }
       if (potong) { // bola mengikuti kaki yang memotongnya
         const B = potong.G.bola; let i = 0; while (i < B.length - 2 && st.t > B[i + 1][0]) i++; const a = B[i], b = B[i + 1], e = smooth(a[0], b[0], st.t); gir.depan = lerp(a[1], b[1], e); gir.kiri = lerp(a[2], b[2], e) * potong.sisi;
       }
       const df = gir.depan - bf, dl = gir.kiri - bl; st.bx = df * fx + dl * fz; st.bz = df * fz - dl * fx;
       for (let i = 0; i < 2; i++) locks[i].k = once ? 0 : t.kaki[i] * g * jalan * smooth(0.5, 1.2, speed);
-    } else { st.bx = st.bz = 0; locks[0].k = locks[1].k = 0; }
+    } else { st.bx = st.bz = st.by = st.puntir = 0; locks[0].k = locks[1].k = 0; }
 
     { // tangan saat menggiring
       const h = min(dt, 1 / 30), dekat = p.jaga ? p.jaga[2] * g : 0, kiriFoe = p.jaga ? p.jaga[0] * fz - p.jaga[1] * fx : 0;

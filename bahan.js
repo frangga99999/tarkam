@@ -1,6 +1,7 @@
 // Satu bahan untuk seluruh badan pemain. Kulit, rajutan, kaus kaki, sepatu, wajah, dan rambut dibedakan oleh angka _zona di tiap titik
 // (2 x nomor bahan + letak sepanjang anggota badan), jadi satu pemain cukup satu panggilan gambar dan tampak sama di jarak dekat maupun jauh.
 import * as THREE from 'three';
+import { RINGAN } from './ringan.js';
 
 const KULIT = 0, JERSEY = 1, CELANA = 2, KAUSKAKI = 3, SEPATU = 4, WAJAH = 5, RAMBUT = 6; // sama dengan ZONE di blender/player.py; 7 = kaki
 export const ACUAN = { kulit: new THREE.Color(0.6, 0.448, 0.335).convertSRGBToLinear(), rambut: new THREE.Color(0.075, 0.062, 0.055).convertSRGBToLinear() }; // SKIN dan HAIR di blender/player.py
@@ -24,7 +25,18 @@ function ubin() {
 
 const DEKLARASI = `
 varying float vZona; varying vec2 vU; varying vec3 vAwal, vNAwal;`;
-const FRAGMEN = `${DEKLARASI}
+// Lipatan kain yang hidup (meter): hitung dari letak awal di badan, jadi jala jauh pun berlipat. uKain: laju (0..1), ayunan langkah (-1..1), waktu, basah keringat.
+const LIPATAN = `
+uniform vec4 uKain; uniform vec3 uAyun; // uAyun: ke mana kain tertinggal dari badan (meter, menurut arah badan)
+float longgarnya(vec3 p) { float ax = abs(p.x); return ax > .235 ? .55 * smoothstep(.235, .30, ax) : pow(smoothstep(1.30, .885, p.y), 1.4); } // kain makin bebas menjauhi bahu
+float lipatan(vec3 p) {
+  float lengan = smoothstep(.20, .27, abs(p.x)), longgar = mix(smoothstep(1.30, .92, p.y), .75, lengan), s = atan(p.x, p.z + .01), w = uKain.z;
+  float alir = sin(p.y * 30. + s * 2.6 + 1.7 * sin(s * 2. + p.y * 7.) - w) * .55 + sin(p.y * 17. - s * 4.3 + 2.1 * sin(p.y * 11. + 1.) - w * .73) * .45; // gelombang turun karena angin lari
+  float tarik = 1. - abs(sin(p.y * 21. + p.x * (15. * uKain.y + 5.) + 1.2 * sin(p.x * 23. + 2.))); tarik *= tarik; // lipatan miring yang berpindah sisi tiap langkah karena badan berputar
+  float gantung = pow(longgarnya(p), 2.) * sin(s * 7. + 1.3 * sin(s * 3. + w * .31) - w * .55) * (.0012 + .0046 * min(1., length(uAyun) * 26. + .4 * uKain.x)); // gelombang tegak yang menjalar di kelim
+  return gantung + longgar * (.0030 * alir * (.22 + uKain.x) + .0052 * tarik * (.30 + .55 * abs(uKain.y) * uKain.x));
+}`;
+const FRAGMEN = `${DEKLARASI}${LIPATAN}
 uniform sampler2D tKit, tWajah, tNormal, tNormalWajah, tData, tDataWajah, tUbin, tNomor;
 uniform vec3 uKulit, uRambut, uSepatu, uTinta, uTepi, uManset; uniform vec4 uGaya; uniform vec2 uSel, uDebu;
 bool lipat = false; float kulit = 0., oklusi = 1.; vec3 halus = vec3(0., 0., 1.);
@@ -44,7 +56,18 @@ if (muka) {
 }
 else if (zona == ${RAMBUT}) { c *= uRambut; kasar = .85; }
 else if (zona == ${JERSEY}) {
-  kasar = .74; vec2 m = vec2((vU.x - .75) * 1.76, .83 + (.5 - vU.y) * 1.46), s = vec2(m.x / .34 + .5, (m.y - 1.055) / .40), skala = vec2(1.76 / .34, -1.46 / .40); // nomor dan nama: punggung, dan angka kecil di dada kanan
+  kasar = .74;
+  #ifndef RINGAN
+  { vec2 kw = vU * vec2(1.76, 1.46) * 15., q = abs(fract(kw) - .5); float jelas = clamp(1.5 - 2.4 * max(fwidth(kw.x), fwidth(kw.y)), 0., 1.), kelopak = 1. - smoothstep(.82, 1., length(vec2((q.x + q.y - .5) / .37, (q.x - q.y) / .17))); // corak kawung sewarna, tercetak di kain
+    c *= 1. + jelas * (.13 * kelopak - .045); kasar -= .10 * kelopak * jelas; }
+  { // potongan kaus: panel jala berlubang di sisi badan, jahitan ganda di kelim, dan keringat yang menggelapkan dada dan punggung
+    float ax = abs(vAwal.x), badan = 1. - smoothstep(.19, .215, ax), sisi = badan * smoothstep(.80, .88, abs(vNAwal.x)) * smoothstep(.90, .93, vAwal.y) * (1. - smoothstep(1.24, 1.27, vAwal.y));
+    vec2 l = vec2(vAwal.z, vAwal.y) * 190.; l.x += .5 * floor(mod(l.y, 2.)); vec2 r = fract(l) - .5; float halusnya = clamp(1.6 - 1.4 * max(fwidth(l.x), fwidth(l.y)), 0., 1.); c *= 1. - sisi * mix(.16, .62 * (1. - smoothstep(.20, .32, length(r))), halusnya);
+    float jahit = max(exp(-pow((vAwal.y - .876) / .0012, 2.)), exp(-pow((vAwal.y - .881) / .0012, 2.))) * badan; jahit = max(jahit, exp(-pow((abs(vNAwal.x) - .80) / .035, 2.)) * badan * .5 * smoothstep(.90, .93, vAwal.y) * (1. - smoothstep(1.24, 1.27, vAwal.y))); c *= 1. - .30 * jahit;
+    float basah = uKain.w * badan * smoothstep(1.12, 1.34, vAwal.y + .05 * sin(vAwal.x * 40.) + .03 * sin(vAwal.x * 97. + vAwal.y * 61.)); c *= 1. - .34 * basah; kasar -= .18 * basah;
+  }
+  #endif
+  vec2 m = vec2((vU.x - .75) * 1.76, .83 + (.5 - vU.y) * 1.46), s = vec2(m.x / .34 + .5, (m.y - 1.055) / .40), skala = vec2(1.76 / .34, -1.46 / .40); // nomor dan nama: punggung, dan angka kecil di dada kanan
   if (vU.x < .5) { s = vec2((m.x + .88 + .078) / .105 + .5, (m.y - 1.352) / .115 + .48); skala = vec2(1.76 / .105, -1.46 / .115); }
   if (s.x > 0. && s.x < 1. && s.y > 0. && s.y < (vU.x < .5 ? .80 : 1.)) { skala /= 6.; vec4 t = textureGrad(tNomor, (uSel + s) / 6., dFdx(vU) * skala, dFdy(vU) * skala); c = mix(mix(c, uTepi, t.g * .94), uTinta, t.r * .94); kasar -= .22 * max(t.r, t.g); }
 } else if (zona == ${CELANA}) kasar = .66;
@@ -70,17 +93,24 @@ if (!gl_FrontFacing && !lipat) { c *= .45; oklusi *= .5; }
 diffuseColor.rgb *= c;`;
 const NORMAL = `
 if (lipat) normal = -normal;
+#ifndef RINGAN
+float titikKecil = length(fwidth(vAwal)); // lebar satu piksel di badan (meter): dari jauh serat, pori, dan lipatan lebih kecil dari satu piksel
 halus = normal; vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec3 peta = (muka ? texture2D(tNormalWajah, vU) : texture2D(tNormal, vU)).xyz * 2. - 1.; peta.y = -peta.y; peta.xy *= muka ? 1.15 : 1.;
 vec3 rata = normal; normal = normalize(bingkai(q0, q1, rata, dFdx(vU), dFdy(vU)) * peta);
-if (zona != ${SEPATU} && zona != ${RAMBUT}) { // serat dan pori: jersey menurut UV-nya, yang lain diproyeksikan dari letak awal di badan
+if (zona != ${SEPATU} && zona != ${RAMBUT} && titikKecil < .011) { // serat dan pori: jersey menurut UV-nya, yang lain diproyeksikan dari letak awal di badan
   vec3 n = abs(vNAwal), px = dFdx(vAwal), py = dFdy(vAwal); vec2 d, dx, dy;
   if (zona == ${JERSEY}) { vec2 k = vec2(1.76, 1.46); d = vU * k; dx = dFdx(vU) * k; dy = dFdy(vU) * k; }
   else if (n.y > max(n.x, n.z)) { d = vAwal.xz; dx = px.xz; dy = py.xz; } else if (n.x > n.z) { d = vAwal.zy; dx = px.zy; dy = py.zy; } else { d = vAwal.xy; dx = px.xy; dy = py.xy; }
   float rapat = kulit > .5 ? 34. : zona == ${KAUSKAKI} ? 62. : zona == ${CELANA} ? 110. : 84.; vec4 u = textureGrad(tUbin, d * rapat, dx * rapat, dy * rapat) * 2. - 1.;
   vec2 s = kulit > .5 ? u.zw * (muka ? .85 : .32) : u.xy * (zona == ${CELANA} ? .35 : .6); normal = normalize(bingkai(q0, q1, normal, dx, dy) * vec3(s, 1.));
 }
+if (kain && !lipat && titikKecil < .024) { // lipatan kain yang bergerak: gradien tingginya memiringkan normal
+  float t = lipatan(vAwal); vec3 r1 = cross(q1, normal), r2 = cross(normal, q0); float d = dot(q0, r1); normal = normalize(abs(d) * normal - sign(d) * (dFdx(t) * r1 + dFdy(t) * r2)); oklusi *= clamp(1. + t * 26. - .06, .72, 1.);
+}
 // Sorotan di kulit pecah oleh pori: normal yang bergetar di dalam satu piksel dijadikan kekasaran, supaya tidak berkelip.
-vec3 gx = dFdx(normal), gy = dFdy(normal); kasar = clamp(sqrt(kasar * kasar + min(.18, .35 * (dot(gx, gx) + dot(gy, gy)))), .08, 1.); roughnessFactor = kasar;`;
+vec3 gx = dFdx(normal), gy = dFdy(normal); kasar = clamp(sqrt(kasar * kasar + min(.18, .35 * (dot(gx, gx) + dot(gy, gy)))), .08, 1.);
+#endif
+roughnessFactor = kasar;`;
 
 // Cahaya yang meresap: tiap warna memakai normal yang makin halus dan batas terang-gelap yang makin lebar dari biru ke merah. Pantulan mengilap tetap memakai normal tajam.
 const SERAP = `{ vec3 serap = vec3(.24, .14, .09), nl = mix(vec3(dot(geometryNormal, directLight.direction)), vec3(dot(halus, directLight.direction)), vec3(.60, .35, .20));
@@ -89,28 +119,49 @@ const SERAP = `{ vec3 serap = vec3(.24, .14, .09), nl = mix(vec3(dot(geometryNor
 // Yang tertutup kain disusutkan supaya tidak menembus: paha, lengan atas, pinggang celana, dan bagian kaus kaki di atas gulungannya.
 const SUSUT = `vZona = _zona; vU = uv; vAwal = position; vNAwal = normal;
 { float z = floor(_zona * .5 + .002), l = _zona - 2. * z, t = l * .8;
-  float susut = z == 7. ? .014 * smoothstep(.60, .67, t) : z == 0. ? .011 * smoothstep(.215, .165, l * .65) : z == 2. ? .024 * smoothstep(.835, .905, l * 1.05) : 0.;
+  float susut = z == 7. ? .014 * smoothstep(.60, .67, t) : z == 0. ? .0165 * smoothstep(.236, .182, l * .65) : z == 2. ? .036 * smoothstep(.862, .888, position.y) : 0.;
   if (z == 3. && uGaya.y < .45) { // melorot: di atas gulungan ditarik ke sumbu betis sampai masuk ke bawah kulit kaki, gulungannya sendiri sedikit menggembung
     vec2 sumbu = vec2(sign(position.x) * .109, mix(-.022, .008, (t - .09) / .41));
     transformed.xz = mix(transformed.xz, sumbu, smoothstep(uGaya.y - .002, uGaya.y + .012, t) * mix(.07, .30, smoothstep(.416, .436, t)) - .09 * smoothstep(uGaya.y - .034, uGaya.y - .024, t) * smoothstep(uGaya.y + .004, uGaya.y - .004, t));
   }
-  transformed -= normal * susut; }`;
+  transformed -= normal * susut;
+  // Perawakan: uBadan = dada dan bahu, perut, tebal anggota badan. Kaus dan celana ikut, jadi tidak ada yang menembus.
+  float depan = smoothstep(-.03, .07, position.z), ax = abs(position.x), dy = (position.y - 1.06) / .115, inti = 1. - smoothstep(.17, .21, ax);
+  if (z == 1. || z == 2.) {
+    transformed += (vec3(0., -.15, 1.) * depan * .052 + normal * .017) * uBadan.y * exp(-dy * dy) * inti;
+    float dd = (position.y - 1.36) / .075, db = (position.y - 1.41) / .070; transformed += normal * uBadan.x * (.011 * exp(-dd * dd) * inti + .013 * exp(-db * db) * smoothstep(.11, .18, ax));
+  }
+  float anggota = z == 0. ? smoothstep(.98, .55, l) : z == 7. || z == 3. ? 1. : z == 1. ? smoothstep(.20, .25, ax) : z == 2. ? smoothstep(.90, .75, position.y) : 0.; transformed += normal * uBadan.z * .0065 * anggota;
+  if (z == 1. || z == 2.) { // di kelim, sisi luar dan dalam kain bergeser bersama menjauhi sumbu badan, supaya tepinya tetap rata
+    float kelim = z == 1. ? smoothstep(.94, .89, position.y) * inti : 0.; vec3 luar = mix(normal, normalize(vec3(position.x, 0., position.z) + 1e-5), kelim);
+    #ifndef RINGAN
+    transformed += luar * (lipatan(position) * 1.5 * (z == 2. ? 1. - smoothstep(.84, .87, position.y) : 1.) + .011 * kelim);
+    // Kain tertinggal gerak badan: menggembung di sisi yang ditinggalkan, menempel di sisi yang didorong (hampir tidak masuk, supaya badan tidak menembus).
+    float bebas = z == 1. ? longgarnya(position) : .55 * smoothstep(.86, .66, position.y); vec3 poros = z == 2. ? vec3(sign(position.x) * .10, 0., 0.) : vec3(0.), arah = normalize(vec3(position.x - poros.x, 0., position.z) + 1e-5); if (z == 1. && ax > .235) arah = normalize(vec3(0., -.6, position.z * 4.) + 1e-5);
+    float tekan = dot(uAyun, arah); transformed += bebas * (arah * (max(tekan, 0.) + .10 * min(tekan, 0.)) + (uAyun - arah * tekan) * .30); transformed.y += bebas * uAyun.y * .5;
+    #endif
+  }
+}`;
 function ganti(teks, cari, baru) { const s = teks.replace(cari, baru); if (s === teks) console.warn(`Shader pemain tidak cocok dengan versi Three.js ini: ${cari}`); return s; }
 function susun(sh) {
   Object.assign(sh.uniforms, this.userData);
-  sh.vertexShader = ganti(ganti(sh.vertexShader, '#include <common>', `#include <common>\nattribute float _zona; uniform vec4 uGaya;${DEKLARASI}`), '#include <begin_vertex>', `#include <begin_vertex>\n${SUSUT}`);
+  sh.vertexShader = ganti(ganti(sh.vertexShader, '#include <common>', `#include <common>\nattribute float _zona; uniform vec4 uGaya; uniform vec3 uBadan;${DEKLARASI}${LIPATAN}`), '#include <begin_vertex>', `#include <begin_vertex>\n${SUSUT}`);
   let f = ganti(sh.fragmentShader, '#include <common>', `#include <common>\n${FRAGMEN}`);
   f = ganti(ganti(f, '#include <map_fragment>', WARNA), '#include <normal_fragment_maps>', NORMAL);
-  f = ganti(f, '#include <lights_physical_pars_fragment>', ganti(THREE.ShaderChunk.lights_physical_pars_fragment, 'reflectedLight.directDiffuse += irradiance * diffuseBRDF', SERAP));
-  f = ganti(f, '#include <lights_fragment_begin>', ganti(THREE.ShaderChunk.lights_fragment_begin, /&& receiveShadow/g, '&& receiveShadow && !muka')); // peta bayangan terlalu kasar untuk lekuk wajah
-  sh.fragmentShader = ganti(f, '#include <aomap_fragment>', `float redup = mix(oklusi, 1., .25 * kulit); reflectedLight.indirectDiffuse *= redup; reflectedLight.indirectSpecular *= redup * redup * (kain ? .55 : 1.);`);
+  if (!RINGAN) f = ganti(f, '#include <lights_physical_pars_fragment>', ganti(THREE.ShaderChunk.lights_physical_pars_fragment, 'reflectedLight.directDiffuse += irradiance * diffuseBRDF', SERAP));
+  if (!RINGAN) f = ganti(f, '#include <lights_fragment_begin>', ganti(THREE.ShaderChunk.lights_fragment_begin, /&& receiveShadow/g, '&& receiveShadow && !muka')); // peta bayangan terlalu kasar untuk lekuk wajah
+  sh.fragmentShader = ganti(f, '#include <aomap_fragment>', `float redup = mix(oklusi, 1., .25 * kulit); reflectedLight.indirectDiffuse *= redup; reflectedLight.indirectSpecular *= redup * redup * (kain ? .55 : 1.);
+#ifndef RINGAN
+// Cahaya langit yang menyapu tepi badan: bentuk otot dan lipatan terbaca juga di sisi yang gelap.
+float tepi = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.6); reflectedLight.indirectDiffuse += tepi * redup * (.45 + .55 * max(0., (viewMatrix * vec4(0., 1., 0., 0.)).y * normal.y)) * mix(diffuseColor.rgb, vec3(.42, .50, .60), .30) * (kain ? .55 : .30);
+#endif`);
 }
 
 const tetap = {};
 // tex: lihat TEXTURES di players.js; ciri: warna dan gaya satu pemain.
 export function bahanPemain(tex, nomor, { kit, wajah, sarung, ...ciri }) {
   tetap.ubin ??= ubin();
-  const m = new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: 0.9, side: THREE.DoubleSide, defines: { SARUNG: sarung ? 1 : 0 } });
+  const m = new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: 0.9, side: THREE.DoubleSide, defines: { SARUNG: sarung ? 1 : 0, ...(RINGAN && { RINGAN: 1 }) } });
   const isi = { tKit: kit, tWajah: wajah, tNormal: tex.player_normal, tNormalWajah: tex.face_normal, tData: tex.player_data, tDataWajah: tex.face_data, tUbin: tetap.ubin, tNomor: nomor, ...ciri };
   for (const k in isi) m.userData[k] = { value: isi[k] };
   m.onBeforeCompile = susun; m.customProgramCacheKey = () => 'pemain';

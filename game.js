@@ -1,11 +1,13 @@
 import { BALL_R, GRAVITY, ROLL, fly, solve, roll } from './bola.js';
+import { SILANG, SUNDUL, bisaTerbang, lintasSilang, lintasSundul, pilihSundul } from './udara.js';
 import { GAYA, sudut, tendang, hantam } from './tembak.js';
-import { PAMUNGKAS, isiKi, mulaiPamungkas, ancang, terbang, badaiJalan } from './pamungkas.js';
+import { KEDUA, PAMUNGKAS, isiKi, mulaiPamungkas, ancang, terbang, badaiJalan } from './pamungkas.js';
+import { RICUH, kartuKuning, ricuhJalan } from './ricuh.js';
 import { KAMPUNG, KUNCI, DRIBEL, naikkan, pemain } from './tim.js';
 
 // Aturan permainan 11 lawan 11, tanpa Three.js supaya bisa diuji di Node.
 // Tim 0 (Anda) menyerang ke +x di babak pertama, tim 1 (lawan) ke -x. Mode versus: tim 1 juga dimainkan manusia (g.kendali[1]).
-// Tidak ada kartu. Memukul, menendang, dan membanting orang tidak pernah ditiup; wasit hanya mengurus offside, tekel yang tidak mengenai bola, dan bola mati.
+// Kartu (hanya kuning) hanya untuk tekel, lihat ricuh.js. Memukul, menendang, dan membanting orang tidak pernah ditiup; wasit hanya mengurus offside, tekel yang tidak mengenai bola, dan bola mati.
 // Kedua tim bertukar gawang sesudah turun minum: arah serang selalu lewat attackDir(), tidak pernah dari tanda x mentah.
 // Ukuran resmi: 105 x 68 m, gawang 7,32 x 2,44 m (Law 1).
 export { BALL_R };
@@ -37,6 +39,9 @@ export const TUNE = {
   reach: 0.9, shield: 0.4, steal: 1, mySteal: 3, // jangkauan kaki; lama bola aman sesudah dikuasai; peluang per detik mencungkil bola yang digiring; Anda lebih jitu
   // Tekel: meluncur, lalu bangkit. Kalau meleset, Anda tertinggal selama bangkit.
   tackleSpeed: 10.5, tackleTime: 0.5, tackleRise: 0.55, tackleReach: 0.8,
+  luka: 0.2, sembuh: 0.05, pingsan: 2.5, nyawa: 3, // darah yang hilang tiap pukulan (dikali tenaganya), pulihnya per detik sesudah 5 detik tidak dipukul, lama pingsan dari roboh sampai tegak, dan nyawa tiap pemain di mode versus
+  tangkis: 0.6, tepat: 0.26,       // lama satu tangkisan; pukulan yang datang secepat ini sesudah tombolnya ditekan ditepis sempurna
+  jeda: 0.1,                       // pukulan dan tendangan orang dimainkan sampai selesai, lalu berhenti sejenak sebelum yang berikutnya
   waitTackle: 1.2, waitPunch: 0.35, waitFly: 1.3, waitSlam: 1.6, // jeda sebelum bisa menekel, memukul, atau menendang terbang lagi
   downTackle: 1.4, downPunch: 2, downKO: 4.5, // lama tergeletak (detik); KO kalau sakitnya sudah penuh
   hurt: 0.32, heal: 0.015,         // rasa sakit yang ditambahkan tiap pukulan (dikali tenaganya), dan pulihnya per detik
@@ -105,10 +110,10 @@ const URUT = ['PY BT SY GL BK', 'BT BK GL SY PY'];
 const DATAR = Object.fromEntries(KUNCI.map((k) => [k, 0]));
 export const pasang = (p, k) => { const { s, dribel, laju } = pemain(k, p.num); return Object.assign(p, { s, dribel: DRIBEL[dribel], laju }); };
 const makePlayer = (team, num, role, depth, side) => ({
-  s: DATAR, dribel: DRIBEL.lengkap, laju: 'rata', gocek: null, letus: 0, bosan: 0, // letus: sisa ledakan lari sesudah gerak tipu; bosan: lawan mulai hafal
+  s: DATAR, dribel: DRIBEL.lengkap, laju: 'rata', gocek: null, letus: 0, ekstra: 0, sergap: null, bosan: 0, // ekstra: sisa tenaga ekstra; sergap: terjangan samping (keduanya hanya mode legenda); letus: sisa ledakan lari sesudah gerak tipu; bosan: lawan mulai hafal
   team, num, role, depth, side, cpu: team > 0, keeper: role === 'KP', x: 0, z: 0, dx: attackDir(team), dz: 0, vx: 0, vz: 0, spin: 0, sprint: false, energy: 1, stamina: 1, tired: false,
-  cooldown: 0, jump: 0, shot: null, queue: null, hold: false, held: 0, trap: 0, terima: null, sisa: null, mau: null, dive: 0, diveT: 0, diveSide: 0, gaya: '', lompat: 0, siaga: false, diam: 0, move: '', moveT: 0, moveEnd: 0, struck: false, dodger: null, target: null,
-  wait: 0, safe: 0, guard: 0, angry: 0, sakit: 0, alibi: 0, combo: false, jurus: '', injak: 0, dekati: 0, prone: false, oleh: null, tahan: 0, balas: null, balasT: 0, kena: null, mood: '', action: '', actionId: 0, actionTime: 0, arah: 0,
+  cooldown: 0, jump: 0, loncat: null, shot: null, queue: null, hold: false, held: 0, trap: 0, terima: null, sisa: null, mau: null, dive: 0, diveT: 0, diveSide: 0, gaya: '', lompat: 0, siaga: false, diam: 0, move: '', moveT: 0, moveEnd: 0, struck: false, dodger: null, target: null,
+  wait: 0, safe: 0, guard: 0, angry: 0, sakit: 0, darah: 1, luka: 0, nyawa: TUNE.nyawa, pingsan: false, celah: 0, alibi: 0, combo: false, jurus: '', injak: 0, dekati: 0, prone: false, oleh: null, tahan: 0, balas: null, balasT: 0, kena: null, mood: '', action: '', actionId: 0, actionTime: 0, arah: 0,
   think: 0, tx: 0, tz: 0, pace: 0, still: false, runT: 0, bite: 0, mark: null, eta: 9, ex: 0, ez: 0, pojok: [20, 0], masuk: 0, tepi: 0, // rencana pemain komputer, dan nomor pengganti yang menunggu
 });
 
@@ -132,7 +137,8 @@ export function gantiPemain(g, p, num) {
 function tukar(g, p) {
   const keluar = p.num;
   g.bangku[p.team] = g.bangku[p.team].filter((n) => n !== p.masuk); g.jatah[p.team]--;
-  Object.assign(p, { num: p.masuk, masuk: 0, stamina: 1, energy: 1, tired: false, sakit: 0, kena: null, balas: null, guard: 0, angry: 0, bosan: 0 });
+  if (p.nyawa <= 0) g.jatah[p.team]++; // penggantian karena K.O. tidak memakan jatah
+  Object.assign(p, { num: p.masuk, masuk: 0, stamina: 1, energy: 1, tired: false, sakit: 0, darah: 1, luka: 0, nyawa: TUNE.nyawa, pingsan: false, kena: null, balas: null, guard: 0, angry: 0, bosan: 0 });
   pasang(p, g.tim[p.team]);
   g.events.push({ type: 'ganti', by: p, keluar });
 }
@@ -147,7 +153,8 @@ export function createGame(first = 0, { tim = [0, 1], legenda = 0, naik = null, 
   sisi = 1;
   const desa = tim.map((k) => KAMPUNG[k]);
   const g = {
-    tim, jurus: desa.map((d) => d.jurus), kunci: false, minta: 0, nilai: 6,
+    tim, jurus: desa.map((d) => d.jurus), jurus2: desa.map((d) => d.jurus2), kunci: false, bebas: false, simpan: 1, voli: null, kejut: 0, panggil: null, panggilT: 3, minta: 0, nilai: 6, // kejut: detik tambahan sebelum kiper membaca voli buatan sendiri; bebas: laga tanpa henti; simpan: isi tenaga ekstra 0..1; voli: yang mengangkat bola untuk dirinya sendiri; panggil: teman yang sedang meminta bola
+   
     kendali: [kendali(0), versus ? kendali(1) : null], versus, sisi: 1, score: [0, 0], owner: null, goal: null, restart: null,
     clock: 0, half: 1, pause: null, foul: null, flags: [], wall: [], // jam, babak, jeda babak, pelanggaran yang menunggu ditiup, yang berdiri offside saat bola ditendang, pagar betis
     events: [], // kejadian untuk tampilan (debu, komentar); dikosongkan oleh main.js
@@ -155,6 +162,7 @@ export function createGame(first = 0, { tim = [0, 1], legenda = 0, naik = null, 
     players: desa.flatMap(({ formasi }, team) => { const dua = formasi === '4-4-2'; return [['KP', 0, 0], ...FORMASI[dua ? '4-4-2' : '4-3-3']].map((f, i) => pasang(makePlayer(team, NOMOR[+dua][i], ...f), tim[team])); }),
     formasi: ['', ''], taktik: desa.map(({ taktik: [serang, tahan] }) => ({ serang, tahan })), balik: 0, ki: [0, 0], pamungkas: null, badai: null, // ki: meteran jurus pamungkas
     bangku: [[...CADANGAN], [...CADANGAN]], jatah: [TUNE.subs, TUNE.subs], wasit: Object.assign(makePlayer(0, 0, 'WASIT', 0, 0), { team: 2, cpu: true, num: 1, x: -4, z: -10, dz: 1, dx: 0, tanda: null }),
+    ricuh: null, amuk: { pemain: false, wasit: false }, warga: Array.from({ length: RICUH.orang }, (_, i) => Object.assign(makePlayer(0, i + 1, 'WARGA', 0, 0), { team: 3, aktif: false })), // warga: penonton yang bisa turun ke lapangan
     touch: null, pass: null, shotBy: null, since: 9, loose: 0, // sentuhan terakhir, operan yang sedang berjalan, umur tendangan, lama bola lepas
     att: 0, tilt: [1, 0], focus: { x: 0, z: 0 }, tick: 0, line: [0, 0], chaser: [null, null], cover: [null, null], corner: null,
   };
@@ -253,8 +261,8 @@ function lastLine(g, team) {
   for (const p of g.players) if (p.team !== team && p.move !== 'ganti') { const u = attackDir(team) * p.x; if (u > one) { two = one; one = u; } else if (u > two) two = u; }
   return max(two, attackDir(team) * g.ball.x, 0);
 }
-const late = (g, p) => g.players.filter((q) => q.team === p.team && q !== p && q.move !== 'ganti' && offside(g, q));
-const offside = (g, q) => attackDir(q.team) * q.x > lastLine(g, q.team) + 0.2;
+const late = (g, p) => g.bebas ? [] : g.players.filter((q) => q.team === p.team && q !== p && q.move !== 'ganti' && offside(g, q));
+const offside = (g, q) => !g.bebas && attackDir(q.team) * q.x > lastLine(g, q.team) + 0.2;
 
 // Nilai sebuah tempat: makin dekat gawang yang diserang makin berharga.
 const worth = (team, x, z) => exp(-hypot(attackDir(team) * HALF_X - x, z * 0.9) / 24);
@@ -301,7 +309,7 @@ function bestThrough(g, p, { dir = null, want = 0 } = {}) {
 }
 
 // Ancang-ancang: bola baru lepas saat kaki mengenainya, dan batal kalau bola direbut. TIBA: detik sampai kaki atau tangan mengenai bola dalam tiap klip operan.
-const TIBA = { pass: 0.14, tumit: 0.14, umpan: 0.2, throw: 0.3, gulir: 0.42, lempar: 0.42, punt: 0.46 };
+const TIBA = { pass: 0.14, tumit: 0.14, umpan: 0.2, silang: 0.2, plesing: 0.16, throw: 0.3, gulir: 0.42, lempar: 0.42, punt: 0.46 };
 function windUp(p, plan, clip, t = TIBA[clip]) {
   if (p.shot) return;
   p.shot = { first: p.held < 0.2 && !p.hold, ...plan, t }; // first: langsung dimainkan pada sentuhan pertama
@@ -313,16 +321,17 @@ function windUp(p, plan, clip, t = TIBA[clip]) {
 const tuju = (p) => (!p.shot ? null : p.shot.to ? p.shot.at || p.shot.to : { x: attackDir(p.team) * HALF_X, z: (p.shot.aimZ ?? 0) * GOAL_HALF });
 
 // Mesin tembakan: selalu ke gawang lawan. Badan yang membelakangi gawang berputar dulu, jadi ancang-ancangnya lebih lama.
-function tembak(g, p, z, power, gaya) {
+function tembak(g, p, z, power, gaya, bidik) { // bidik: { z, y } titik di bidang gawang yang ditunjuk kamera; bisa juga di luar tiang
   const type = g.restart?.type, s = attackDir(p.team), boleh = !type || type === 'penalty' || (type === 'freekick' && !g.restart.indirect), d = goalDist(p.team, p);
   if (type === 'corner') return passTo(g, p, cornerTarget(g, p, 0.5));
   if (type === 'throw') return passTo(g, p, planPass(g, p, 'pass', power, s, z));
   if (p.keeper || !boleh || d > TUNE.shotRange) return windUp(p, { jauh: true, z, power }, p.hold ? 'punt' : 'umpan');
-  const foes = g.players.filter((q) => q.team !== p.team && !fallen(q)), { aimZ } = type === 'penalty' ? { aimZ: z } : sudut(g.ball, s, foes, z, gaya, 25), putar = abs(wrap(atan2(-p.z, s * HALF_X - p.x) - atan2(p.dz, p.dx)));
-  windUp(p, { aimZ, power, gaya }, GAYA[gaya].klip, GAYA[gaya].siap + 0.05 * max(0, putar - 1));
+  const foes = g.players.filter((q) => q.team !== p.team && !fallen(q)), { aimZ } = bidik ? { aimZ: bidik.z / (GOAL_HALF - GAYA[gaya].tepi) } : type === 'penalty' ? { aimZ: z } : sudut(g.ball, s, foes, z, gaya, 25), putar = abs(wrap(atan2(-p.z, s * HALF_X - p.x) - atan2(p.dz, p.dx)));
+  windUp(p, { aimZ, power, gaya, tinggi: bidik && (gaya === 'drive' ? min(0.8, bidik.y) : bidik.y) }, GAYA[gaya].klip, GAYA[gaya].siap + 0.05 * max(0, putar - 1));
 }
 
-function passTo(g, p, { q, how, gap, want = 0, at = null, ok, chip, z = 0 }) {
+function passTo(g, p, { q, how, gap, want = 0, at = null, ok, chip, z = 0, silang: jenis, t }) {
+  if (jenis) return windUp(p, { to: q, how, at, ok, silang: jenis, lama: t, dalam: p.dz * p.z < -0.35 * abs(p.z) }, SILANG[jenis].klip);
   if (chip) return windUp(p, { aimZ: clamp(z, -1, 1), gaya: 'chip' }, 'umpan', GAYA.chip.siap);
   if (!q) return windUp(p, { jauh: true, z: -sign(p.z) * 0.4 }, 'umpan'); // semua teman tergeletak: buang ke depan
   if (p.keeper && p.hold) { // dari tangan kiper: digulirkan ke yang dekat dan bebas, dilempar dari atas kepala ke yang agak jauh, selebihnya ditendang voli
@@ -359,7 +368,8 @@ const ahliTembak = (g, p, gaya, voli) => { const t = g.restart?.type, s = p.s, d
 // Bola meninggalkan kaki penembak.
 function shoot(g, p, plan, random) {
   const { ball } = g, s = attackDir(p.team), voli = ball.y > 0.5, sulit = strain(g, p, atan2(plan.aimZ * 3 - ball.z, s * HALF_X - ball.x), plan.first) + (voli ? 0.35 : 0);
-  const f = tendang(ball, s, { ...plan, kuat: 1 + 0.09 * p.s.tenaga }, sulit, (p.cpu ? TUNE.aiScatter : TUNE.shotScatter) * (1 - 0.4 * ahliTembak(g, p, plan.gaya, voli)), g.wall.length > 0, () => bell(random));
+  const sendiri = voli && g.voli === p; g.voli = null; g.kejut = sendiri ? 0.03 : 0; // bola yang diangkat sendiri lalu dihajar di udara: kencang dan bersih
+  const f = tendang(ball, s, { ...plan, kuat: (1 + 0.09 * p.s.tenaga) * (sendiri ? 1.12 : 1) }, sendiri ? max(0, sulit - 0.55) : sulit, (p.cpu ? TUNE.aiScatter : TUNE.shotScatter) * (1 - 0.4 * ahliTembak(g, p, plan.gaya, voli)), g.wall.length > 0, () => bell(random));
   launch(g, p, f.vx, f.vy, f.vz, f.curl, f.spin);
   g.shotBy = p;
   g.events.push({ type: 'shot', by: p, gaya: plan.gaya || '', voli });
@@ -375,14 +385,15 @@ function release(g, p, shot, random) {
     // Ke kaki yang jauh dari penjaganya.
     const foe = at ? null : g.players.filter((q) => q.team !== p.team && !fallen(q)).sort((q, r) => apart(q, a) - apart(r, a))[0], near = foe ? apart(foe, a) : 9;
     if (near < 4 && near > 0.1 && how !== 'throw') { a.x += (a.x - foe.x) / near * 0.5; a.z += (a.z - foe.z) / near * 0.5; }
-    const w = atan2(a.z - ball.z, a.x - ball.x), hard = strain(g, p, w, first && !from) * (how === 'throw' ? 0.4 : 1) + 0.35 * clamp((a.d - 24) / 24, 0, 1), off = stray(hard, random, ahliOper(p, how, a.d));
+    const w = atan2(a.z - ball.z, a.x - ball.x), hard = strain(g, p, w, first && !from) * (how === 'throw' ? 0.4 : 1) + 0.35 * clamp((a.d - 24) / 24, 0, 1), off = stray(hard, random, shot.silang ? p.s.silang : ahliOper(p, how, a.d));
     // Tenaga tombol: sebagian dibantu supaya sampai, sebagian mengikuti tahanan Anda. Terlalu kuat berarti lebih kencang dan lebih sulit dikontrol.
     const push = want && !at ? clamp(1 + (1 - TUNE.passHelp) * (want - a.d) / a.d, 0.92, 1.3) : 1;
     if (how === '' || how === 'terobos') { const dir = w + Math.atan(off / a.d); v *= push; launch(g, p, cos(dir) * v, 0, sin(dir) * v); } else {
-      const f = solve(ball, { x: a.x - sin(w) * off + cos(w) * off * 0.5, y: BALL_R, z: a.z + cos(w) * off + sin(w) * off * 0.5 }, a.t, { spin: how === 'lob' ? 0.09 : 0 }); // putaran balik: bola mengambang lalu mati di kaki penerima
-      launch(g, p, f.vx, f.vy, f.vz, 0, f.spin);
+      const ke = { x: a.x - sin(w) * off + cos(w) * off * 0.5, y: BALL_R, z: a.z + cos(w) * off + sin(w) * off * 0.5 };
+      const f = shot.silang ? lintasSilang(ball, ke, shot.lama, shot.silang, { s: attackDir(p.team), dalam: shot.dalam }) : solve(ball, ke, a.t, { spin: how === 'lob' ? 0.09 : 0 }); // putaran balik: bola mengambang lalu mati di kaki penerima
+      launch(g, p, f.vx, f.vy, f.vz, f.curl, f.spin);
     }
-    g.pass = { to, by: p, how, x: a.x, z: a.z };
+    g.pass = { to, by: p, how, x: a.x, z: a.z, ...(shot.silang && { silang: shot.silang }) }; if (shot.silang) g.events.push({ type: 'silang', by: p, on: to, jenis: shot.silang });
     p.cooldown = 0.8; // tidak mengejar operannya sendiri
     if (how === 'terobos') to.runT = max(to.runT, a.t);
     g.events.push({ type: 'pass', by: p, on: to, how, ok: shot.ok });
@@ -408,6 +419,8 @@ export const TERIMA = {
   trap: { redam: 0.2, dorong: 1.2, lama: 0.1, sulit: 0 }, sol: { redam: 0.06, dorong: 0.4, lama: 0.12, sulit: 0 }, luarkaki: { redam: 0.26, dorong: 2.4, lama: 0.08, sulit: 0.08 },
   buka: { redam: 0.34, dorong: 2.8, lama: 0.04, sulit: 0.1 }, jemput: { redam: 0.36, dorong: 0.3, lama: 0.2, sulit: 0.14 }, kura: { redam: 0.16, dorong: 0.8, lama: 0.2, sulit: 0.12, naik: 0.5 },
   thigh: { redam: 0.24, dorong: 0.7, lama: 0.24, sulit: 0.12, naik: 1.1 }, chest: { redam: 0.2, dorong: 0.6, lama: 0.28, sulit: 0.1, naik: 1.3 }, kepala: { redam: 0.3, dorong: 1.4, lama: 0.34, sulit: 0.24, naik: 1.2 },
+  // Dada sambil melompat, kaki terangkat menyamping, sol menyeret bola ke balik badan, dan kaki dalam yang menjepit bola pantul.
+  dadaloncat: { redam: 0.18, dorong: 0.5, lama: 0.36, sulit: 0.14, naik: 0.8 }, kuraloncat: { redam: 0.14, dorong: 0.7, lama: 0.26, sulit: 0.15, naik: 0.3 }, gesek: { redam: 0.05, dorong: 1.5, lama: 0.16, sulit: 0.03 }, jepit: { redam: 0.2, dorong: 1.9, lama: 0.08, sulit: 0.08 },
 };
 const SIAP = 0.12; // detik sebelum bola tiba: gerakan menyambut dimulai, supaya kaki atau dada sampai tepat waktu
 // Arah yang ingin dituju sesudah sentuhan pertama: tombol Anda, atau untuk pemain komputer menjauhi penjaga dan menuju gawang.
@@ -419,12 +432,16 @@ function niat(g, p) {
 }
 export function teknik(g, p, b) {
   const { x, y, z } = b, laju = hypot(b.vx - p.vx, b.vz - p.vz), hadap = atan2(p.dz, p.dx), mau = niat(g, p), belok = mau ? wrap(atan2(mau[1], mau[0]) - hadap) : 0, acak = (p.actionId + p.num) % 3;
-  if (y > 1.42) return 'kepala';
-  if (y > 0.95) return 'chest';
+  const samping = abs((z - p.z) * p.dx - (x - p.x) * p.dz), sepi = nearFoe(g, p), pelan = hypot(p.vx, p.vz) < 3.6;
+  if (y > 1.42) return y < 1.62 && acak && sepi > 2.2 ? 'dadaloncat' : 'kepala';
+  if (y > 0.95) return y > 1.25 && !acak ? 'dadaloncat' : 'chest';
+  if (y > 0.45 && y < 0.95 && samping > 0.36 && pelan) return 'kuraloncat';
   if (y > 0.62) return 'thigh';
-  if (y > 0.3) return 'kura';
-  const samping = abs((z - p.z) * p.dx - (x - p.x) * p.dz), datang = hypot(b.vx, b.vz) > 2 ? atan2(b.vz, b.vx) : hadap + PI;
+  if (y > 0.3) return b.vy < -1.2 && laju > 5 && y < 0.5 ? 'jepit' : 'kura';
+  if (b.vy < -1.5 || (y > 0.18 && abs(b.vy) > 1)) return 'jepit'; // baru memantul: dijepit sebelum naik lagi
+  const datang = hypot(b.vx, b.vz) > 2 ? atan2(b.vz, b.vx) : hadap + PI;
   if (samping > 0.55 && laju > 4) return 'jemput';
+  if (sepi < 2.6 && laju < 14 && pelan) return 'gesek'; // ditempel: bola diseret ke sisi yang jauh dari penjaga
   if (mau && nearFoe(g, p) > 1.6 && abs(wrap(atan2(mau[1], mau[0]) - datang)) < 1.05 && abs(belok) > 1.2) return 'buka'; // bola dibiarkan lewat di depan badan sambil berputar
   if (mau && abs(belok) > 0.45 && abs(belok) < 1.9) return acak || laju > 14 ? 'luarkaki' : 'trap';
   if ((!mau || (acak === 0 && nearFoe(g, p) > 5)) && laju < 11 && hypot(p.vx, p.vz) < 1.5 && acak !== 1) return 'sol';
@@ -493,12 +510,12 @@ function gait(p, want, dt) {
   p.energy = clamp(p.energy + dt * (p.sprint ? -(1 - 0.3 * p.s.stamina) * (p.kejar ? 0.65 : 1) / TUNE.drain : 1 / TUNE.rest), 0, max(segar(p), p.energy - dt * 0.2));
   if (p.energy === 0) p.tired = true; else if (p.energy > 0.2) p.tired = false;
   const laju = p.keeper ? p.s.SPD : p.s.kec;
-  return (p.sprint ? want * (1 + 0.1 * laju + (p.letus > 0 ? 0.05 : 0)) : min(want, TUNE.run) * (1 + 0.04 * laju)) * (1 - 0.3 * max(0, p.sakit - 0.2)) * (1 - 0.3 * max(0, 0.45 - p.stamina)); // yang kesakitan atau kelelahan lebih lambat
+  return (p.sprint ? want * (1 + 0.1 * laju + (p.letus > 0 ? 0.05 : 0) + (p.ekstra > 0 ? 0.09 : 0)) : min(want, TUNE.run) * (1 + 0.04 * laju)) * (1 - 0.3 * max(0, p.sakit - 0.2)) * (1 - 0.3 * max(0, 0.45 - p.stamina)); // yang kesakitan atau kelelahan lebih lambat
 }
 
 // Berlari: badan berputar ke arah tujuan dan laju mengikuti arah badan, jadi belokan melengkung.
 // Berbalik arah berarti mengerem dulu, lalu berlari lagi.
-function run(p, x, z, speed, dt) {
+export function run(p, x, z, speed, dt) {
   const moving = hypot(x, z) > 0.01 && speed > 0, diff = moving ? wrap(atan2(z, x) - atan2(p.dz, p.dx)) : 0;
   p.belok = diff; speed = gait(p, moving ? speed : 0, dt) * (p.cpu ? TUNE.foeSpeed : 1);
   let ahead = p.vx * p.dx + p.vz * p.dz, side = p.vz * p.dx - p.vx * p.dz;
@@ -516,7 +533,7 @@ function run(p, x, z, speed, dt) {
 }
 
 // Menggeser kaki sambil tetap menghadap (lx, lz): menjaga lawan, mundur, membetulkan posisi.
-function shuffle(p, x, z, speed, lx, lz, dt) {
+export function shuffle(p, x, z, speed, lx, lz, dt) {
   const d = hypot(x, z), k = d > 0.01 ? gait(p, speed, dt) / d : gait(p, 0, dt), ease = 11 * dt, diff = wrap(atan2(lz, lx) - atan2(p.dz, p.dx));
   turnTo(p, k > 0 || abs(diff) > 0.35 || abs(p.spin) > 0.3 ? diff : 0, 7, dt);
   p.vx += clamp(x * k - p.vx, -ease, ease);
@@ -535,7 +552,7 @@ function go(g, p, dt) {
 
 // ---- tekel, pukulan, dan jatuh ----
 export const fallen = (p) => p.move === 'down' || p.move === 'dibanting' || p.move === 'ganti'; // tergeletak, sedang diangkat lawan, atau berjalan keluar untuk diganti
-const grounded = (p) => p.move === 'tackle' || p.move === 'fly' || p.move === 'slam' || p.dive > 0 || fallen(p); // tidak bisa berlari atau menguasai bola
+const grounded = (p) => p.move === 'tackle' || p.move === 'sundul' || p.move === 'fly' || p.move === 'slam' || p.dive > 0 || fallen(p); // tidak bisa berlari atau menguasai bola
 
 export function begin(p, move, clip, time) {
   Object.assign(p, { move, moveT: 0, moveEnd: time, struck: false, shot: null, queue: null });
@@ -564,7 +581,12 @@ export const JURUS = {
   jab: { hit: 0.11, time: 0.38, reach: 1.4, force: 0.27, push: 1.1, next: ['badan', 'punch'], kaki: ['depan', 'betis'] },
   punch: { hit: 0.16, time: 0.55, reach: 1.45, force: 0.43, push: 1.8, next: ['siku', 'hook'], kaki: ['lutut', 'sabit'] },
   hook: { hit: 0.17, time: 0.52, reach: 1.35, force: 0.5, push: 1.5, next: ['overhand', 'balik', 'upper'], kaki: ['betis', 'sabit'] },
+  // Lima uppercut; 'upper' di daftar sambungan diundi menjadi salah satunya (UPPER).
   upper: { hit: 0.2, time: 0.66, reach: 1.3, force: 0.88, push: 2.6 },
+  upperkiri: { hit: 0.19, time: 0.66, reach: 1.3, force: 0.86, push: 2.2 }, // dari pinggang kiri
+  upperganda: { hit: 0.16, hit2: 0.42, time: 0.9, reach: 1.35, force: 0.3, force2: 0.95, push: 1.6 }, // kiri ke ulu hati, kanan ke dagu
+  upperputar: { hit: 0.38, time: 0.9, reach: 1.45, force: 1, push: 3, jatuh: ['terpuntir', 'trip'] }, // sesudah berputar penuh
+  upperlompat: { hit: 0.22, time: 1.08, reach: 1.3, force: 1.12, push: 3.2, jatuh: ['blown', 'trip'] }, // melesat ke atas sambil berpilin
   badan: { hit: 0.17, time: 0.52, reach: 1.3, force: 0.46, push: 1.2, next: ['overhand', 'siku', 'upper'], kaki: ['lutut'] }, // hook ke rusuk
   siku: { hit: 0.15, time: 0.5, reach: 1.2, force: 0.62, push: 1.6, next: ['balik', 'upper'], kaki: ['lutut', 'depan'] },
   overhand: { hit: 0.22, time: 0.7, reach: 1.5, force: 0.84, push: 2.6, kaki: ['putar'] },
@@ -583,17 +605,23 @@ export const JURUS = {
   lututterbang: { hit: 0.16, last: 0.46, turun: 0.54, time: 0.95, reach: 0.8, force: 1.25, push: 6, jatuh: ['tersungkur', 'trip'] }, // paling cepat
   putarudara: { hit: 0.33, last: 0.52, turun: 0.64, time: 1.2, reach: 1.1, force: 1.4, push: 9, jatuh: ['terpuntir', 'terguling'] }, // tumit menyapu sambil berputar penuh
   salto: { hit: 0.4, last: 0.6, turun: 0.68, time: 1.25, reach: 1.05, force: 1.45, push: 3.5, jatuh: ['terduduk', 'trip'] }, // tumit dihunjamkan dari atas, jadi korban roboh di tempat
+  // Tendangan sambil lari cepat (tombol tendang saat bertahan).
+  lututmaut: { hit: 0.28, last: 0.52, turun: 0.8, time: 1.2, reach: 0.85, force: 1.55, push: 7, jatuh: ['blown', 'terguling'] }, // lutut ke dagu, lalu kedua siku ke ubun-ubun
+  tornado: { hit: 0.42, last: 0.62, turun: 0.84, time: 1.35, reach: 1.1, force: 1.6, push: 9.5, jatuh: ['terpuntir', 'terguling'] }, // dua putaran di udara
+  guntingatas: { hit: 0.24, last: 0.42, turun: 0.76, time: 1.22, reach: 0.95, force: 1.55, push: 4, naik: true, jatuh: ['terjungkal', 'trip'] }, // salto ke belakang, kedua kaki menyapu dari bawah ke atas
   stomp: { hit: 0.34, time: 0.74, reach: 1.1, force: 0.42, push: 0.5, ground: true },
   gpunch: { hit: 0.27, time: 0.66, reach: 1.1, force: 0.34, push: 0.2, ground: true, next: ['gpunch'] },
 };
 export const TERBANG = ['flykick', 'samping', 'dropkick', 'guntingudara', 'lututterbang', 'putarudara', 'salto'];
-export const KAKI = ['betis', 'lutut', 'depan', 'sabit', 'putar', ...TERBANG]; // jurus yang memakai kaki
+export const LARI = ['lututmaut', 'tornado', 'guntingatas'], UPPER = ['upper', 'upperkiri', 'upperganda', 'upperputar', 'upperlompat'];
+const MELAYANG = [...TERBANG, ...LARI];
+export const KAKI = ['betis', 'lutut', 'depan', 'sabit', 'putar', ...MELAYANG]; // jurus yang memakai kaki
 const TELUNGKUP = ['trip', 'terjungkal', 'tersungkur']; // cara roboh yang berakhir menelungkup
 const salahSatu = (a, random) => a[Math.floor(random() * a.length) % a.length];
 const habis = (p, e) => { p.energy = max(0, p.energy - e); p.stamina = max(0, p.stamina - e * 0.08); }; // berkelahi menguras tenaga
 function attack(g, p, name, target = null) {
-  const fly = TERBANG.includes(name); begin(p, fly ? 'fly' : 'punch', name, JURUS[name].time); habis(p, fly ? 0.12 : 0.04);
-  Object.assign(p, { jurus: name, target, combo: false, struck: false, dekati: JURUS[name].ground ? 0.8 : 0 });
+  const fly = MELAYANG.includes(name); begin(p, fly ? 'fly' : 'punch', name, JURUS[name].time); habis(p, fly ? 0.12 : 0.04);
+  Object.assign(p, { jurus: name, target, combo: false, struck: false, kedua: false, dekati: JURUS[name].ground ? 0.8 : 0 });
   if (p.dekati) act(p, ''); // berjalan ke samping dada korban dulu, gerakannya baru dimulai di sana
   g.events.push({ type: fly ? 'fly' : 'punch', by: p, jurus: name });
 }
@@ -611,16 +639,17 @@ function tackle(g, p, random) {
 
 // Tombol pukul: lawan yang tergeletak dipukuli, sambil berlari jadi pukulan terjang, selain itu jab yang bisa disambung sampai uppercut.
 const SUSUL = 1; // jeda yang masih boleh tersisa untuk menghajar lawan yang tergeletak: bisa menyusul 0,3 detik sesudah tendangan terbang
-function punch(g, p) {
+export function punch(g, p) {
   if (p.move === 'punch') { p.combo = true; return; }
   const foe = nearestFoe(g, p, 2.4, -0.3), low = foe && apart(foe, p) < 1.5 ? null : nearestDown(g, p);
   if (p.move || p.wait > (low ? SUSUL : 0) || p.shot || p.hold) return;
+  if (p.celah > 0 && foe) { p.celah = 0; return attack(g, p, salahSatu(UPPER, Math.random), foe); } // baru saja menepis: dibalas dengan uppercut
   if (low) return attack(g, p, 'gpunch', low);
   attack(g, p, hypot(p.vx, p.vz) > 5.6 ? 'lunge' : 'jab', foe);
 }
 
 // Tombol tendang orang: menginjak yang tergeletak, menendang yang di depan badan (lutut kalau menempel), selain itu tendangan terbang.
-function flyKick(g, p, random) {
+export function flyKick(g, p, random) {
   const foe = nearestFoe(g, p, 5.5, 0.3), low = foe && apart(foe, p) < 1.5 ? null : nearestDown(g, p);
   if (p.move || p.wait > (low ? SUSUL : 0) || p.shot || g.owner === p) return;
   if (low) return attack(g, p, 'stomp', low);
@@ -630,17 +659,52 @@ function flyKick(g, p, random) {
   attack(g, p, p.terbang, foe);
 }
 
+// Tendangan sambil lari cepat: tiga macam, tidak pernah sama dua kali berturut-turut.
+export function tendangLari(g, p, random) {
+  if (p.move || p.wait > 0 || p.shot || g.owner === p) return;
+  const foe = nearestFoe(g, p, 6.5, 0.2); if (foe) { const x = foe.x + foe.vx * 0.35 - p.x, z = foe.z + foe.vz * 0.35 - p.z, d = hypot(x, z) || 1; p.dx = x / d; p.dz = z / d; }
+  p.terbang = salahSatu(LARI.filter((n) => n !== p.terbang), random); attack(g, p, p.terbang, foe);
+}
+
+// ---- menangkis ----
+// Lengan diangkat selama tombolnya ditahan. Pukulan dari depan hampir tidak terasa; yang datang tepat sesudah tombol ditekan ditepis, penyerangnya terhuyung, dan pukulan berikutnya menjadi uppercut. Cengkeraman tidak bisa ditangkis.
+export function tangkis(g, p) {
+  if (p.move === 'tangkis') { p.moveEnd = max(p.moveEnd, p.moveT + 0.4); return; }
+  if (p.move || p.shot || p.hold || g.owner === p) return;
+  begin(p, 'tangkis', 'tangkis', TUNE.tangkis); p.actionTime = 0;
+}
+// Darah berkurang; habis berarti pingsan. Di mode versus tiap pingsan memakan satu nyawa, dan yang kehabisan nyawa K.O.: digotong keluar, cadangan masuk.
+function lukai(g, p, q, f, dibanting = false) {
+  if (q.keeper || q.pingsan) return; q.darah = max(0, q.darah - f * TUNE.luka); q.luka = 5;
+  if (q.darah > 0 || q.team > 1) return;
+  if (q.move !== 'down' && q.move !== 'dibanting') { const s = q.dx * p.dx + q.dz * p.dz > 0 ? 1 : -1; q.dx = p.dx * s; q.dz = p.dz * s; q.prone = s > 0; begin(q, 'down', q.prone ? 'trip' : 'fall', TUNE.pingsan); Object.assign(q, { spin: 0, runT: 0 }); }
+  q.pingsan = true; if (g.versus) q.nyawa--; const ko = q.nyawa <= 0; if (!dibanting && q.move === 'down') q.actionTime = q.moveEnd = ko ? TUNE.downKO : TUNE.pingsan; // sesudah dibanting, lama tergeletaknya sudah ditentukan bantingannya
+  g.events.push({ type: ko ? 'ko' : 'pingsan', by: p, on: q });
+}
+function siuman(g, q) { // bangun dari pingsan
+  q.pingsan = false; q.darah = 1; q.sakit *= 0.4; q.safe = 1.6; if (q.nyawa > 0) return;
+  const cadangan = g.bangku[q.team].find((n) => n !== 12 && !g.players.some((p) => p.team === q.team && p.masuk === n));
+  if (!cadangan) { q.nyawa = 1; return; } // ponytail: bangku kosong, jadi ia bertahan dengan satu nyawa; bermain dengan sepuluh orang butuh formasi yang bisa berkurang
+  q.masuk = cadangan; begin(q, 'ganti', '', Infinity); const teman = manusia(g, q) && g.players.filter((p) => p.team === q.team && !p.keeper && !fallen(p)).sort((a, b) => apart(a, g.ball) - apart(b, g.ball))[0]; if (teman) setMe(g, teman);
+}
+
 // Satu serangan mengenai q. Tenaganya: jurus, stamina dan laju pemukul, dari depan atau belakang. Akibatnya: makin sakit korban, makin mudah roboh.
 function strike(g, p, q, name, random) {
-  const j = JURUS[name], back = q.dx * p.dx + q.dz * p.dz, low = q.move === 'down';
-  let f = j.force * (0.62 + 0.2 * p.energy + 0.18 * p.stamina) * (1 + 0.06 * max(0, hypot(p.vx, p.vz) - 2.6)) * (0.88 + 0.24 * random()) * (back > 0.3 ? 1.2 : 1) * (1 - 0.3 * p.sakit) * (1 + 0.22 * p.s.kuat);
-  const block = !low && (q.keeper || q.safe > 0 || (q.guard > 0 && back < 0.2 && q.move !== 'stun' && !TERBANG.includes(name) && random() < TUNE.guardUp));
+  const j = JURUS[name], back = q.dx * p.dx + q.dz * p.dz, low = q.move === 'down', melayang = MELAYANG.includes(name);
+  if (q.move === 'tangkis' && back < 0.3) { // tombol tangkis: ditepis sempurna atau ditahan dengan lengan
+    const tepat = q.moveT < TUNE.tepat, f = j.force * (melayang ? 0.4 : 0.15); q.dx = -p.dx; q.dz = -p.dz; q.angry = 6;
+    if (tepat) { q.move = ''; q.wait = 0; q.celah = 1; act(q, 'tepisan'); if (melayang) { begin(p, 'down', 'fall', 1.7); p.prone = false; } else begin(p, 'stun', 'stagger', 0.95); Object.assign(p, { spin: 0, vx: -p.dx * 2.6, vz: -p.dz * 2.6 }); } else { q.moveEnd = max(q.moveEnd, q.moveT + 0.42); act(q, 'tangkiskena'); q.tahanT = 0.4; q.vx += p.dx * j.push * 0.5; q.vz += p.dz * j.push * 0.5; lukai(g, p, q, f); }
+    return g.events.push({ type: 'tangkis', by: q, on: p, tepat, keras: melayang });
+  }
+  let f = (p.kedua ? j.force2 : j.force) * (0.62 + 0.2 * p.energy + 0.18 * p.stamina) * (1 + 0.06 * max(0, hypot(p.vx, p.vz) - 2.6)) * (0.88 + 0.24 * random()) * (back > 0.3 ? 1.2 : 1) * (1 - 0.3 * p.sakit) * (1 + 0.22 * p.s.kuat);
+  const block = !low && (q.keeper || q.safe > 0 || (q.guard > 0 && back < 0.2 && q.move !== 'stun' && !melayang && random() < TUNE.guardUp));
   if (block) f *= 0.2;
   const r = f / (1 - 0.55 * q.sakit) * (1 - 0.16 * q.s.kuat - 0.08 * q.s.imbang), kuat = low ? 'injak' : r > 0.72 ? 'jatuh' : r > 0.36 ? 'berat' : 'ringan';
   if (!q.keeper) { q.sakit = min(1, q.sakit + f * TUNE.hurt); q.stamina = max(0, q.stamina - f * 0.012); }
   q.kena = { n: (q.kena?.n || 0) + 1, x: p.dx, z: p.dz, f: min(1.4, f), jurus: name };
   if (block) {
-    if (!q.move && !q.dive) act(q, 'block');
+    if (!q.move && !q.dive) act(q, q.keeper || random() < 0.4 ? 'block' : 'tangkiskena');
+    if (q.guard > 0) lukai(g, p, q, f);
     if (!q.keeper) { q.vx += p.dx * j.push; q.vz += p.dz * j.push; }
     return g.events.push({ type: 'block', by: q, on: p });
   }
@@ -651,11 +715,11 @@ function strike(g, p, q, name, random) {
   if (kuat === 'ringan') { q.vx += p.dx * j.push; q.vz += p.dz * j.push; q.trap = max(q.trap, 0.3); if (!q.move && !q.shot) act(q, 'flinch'); } else {
     if (!low) { const s = back > 0 ? 1 : -1; q.dx = p.dx * s; q.dz = p.dz * s; q.prone = s > 0; } // dari depan terjengkang ke belakang, dari belakang tersungkur ke depan
     if (kuat === 'berat') begin(q, 'stun', 'stagger', 0.75 + 0.35 * q.sakit);
-    else if (low) { q.injak++; begin(q, 'down', q.prone ? 'curlp' : 'curl', 1.96); } else { const cara = (j.jatuh || ['fall', 'trip'])[q.prone ? 1 : 0]; begin(q, 'down', cara, q.sakit >= 0.95 ? TUNE.downKO : TUNE.downPunch + 0.8 * q.sakit); q.prone = TELUNGKUP.includes(cara); }
+    else if (low) { q.injak++; begin(q, 'down', q.prone ? 'curlp' : 'curl', 1.96); } else { const cara = (j.jatuh || ['fall', 'trip'])[q.prone ? 1 : 0]; begin(q, 'down', cara, TUNE.downPunch + 0.5 * q.sakit); q.prone = TELUNGKUP.includes(cara); }
     Object.assign(q, { spin: 0, runT: 0, vx: p.dx * j.push, vz: p.dz * j.push });
     for (const m of g.players) if (m.team === q.team && apart(m, q) < 20) m.guard = max(m.guard, TUNE.alert); // teman-temannya ikut waspada
   }
-  g.events.push({ type: low ? 'stomp' : 'hit', by: p, on: q, kuat, jurus: name });
+  g.events.push({ type: low ? 'stomp' : 'hit', by: p, on: q, kuat, jurus: name }); lukai(g, p, q, f);
 }
 
 // Tersandung kaki yang menekel.
@@ -672,13 +736,15 @@ function knock(g, p, q, time, random) {
 // Menyergap satu langkah, mencengkeram kedua paha (atau pinggang dari belakang), mengangkat lawan ke bahu, lalu membantingnya ke tanah.
 // Hanya untuk lawan yang benar-benar terjangkau tangan. uji: saat korban bisa melepaskan diri; jatuh: saat punggungnya menghantam tanah.
 export const BANTING = { raih: 0.24, uji: 0.3, angkat: 0.52, jatuh: 0.96, time: 1.62 };
+// Bantingan sambar, hanya dari belakang: kepala lawan dikait sambil dilompati, lalu keduanya jatuh bersama dan mukanya menghantam tanah. jarak: letak lawan terhadap penyerang (m) di sepanjang arah hadapnya, dan geser ke kanannya.
+export const SAMBAR = { raih: 0.24, uji: 0.2, angkat: 0.4, jatuh: 0.86, time: 1.84 };
 function slam(g, p) {
   if (p.move || p.wait > 0 || p.shot || g.owner === p) return;
-  begin(p, 'slam', 'raih', 0.62); habis(p, 0.14);
+  begin(p, 'slam', 'raih', 0.62); p.sambar = false; habis(p, 0.14);
   p.target = nearestFoe(g, p, 2, 0.3);
 }
 function updateSlam(g, p, dt, random) {
-  const q = p.target, t = p.moveT, B = BANTING;
+  const q = p.target, t = p.moveT, B = p.sambar ? SAMBAR : BANTING;
   if (!q || q.oleh !== p) { // belum tercengkeram
     const x = q ? q.x - p.x : p.dx, z = q ? q.z - p.z : p.dz, d = hypot(x, z) || 1;
     run(p, x, z, t < B.raih && d > 0.7 ? 4.8 : 0, dt);
@@ -687,9 +753,9 @@ function updateSlam(g, p, dt, random) {
     if (q.keeper || q.safe > 0 || q.move === 'slam') return lepas(g, p, q);
     if (g.owner === q) { launch(g, q, p.dx * 2, 1, p.dz * 2); g.touch = p; g.flags = []; }
     q.prone = q.dx * p.dx + q.dz * p.dz > 0.25; // dipeluk dari belakang: jatuh tersungkur
-    begin(p, 'slam', q.prone ? 'bantingb' : 'banting', B.time); begin(q, 'dibanting', q.prone ? 'dibantingb' : 'dibanting', B.jatuh + 1.94);
-    Object.assign(p, { target: q, spin: 0 }); Object.assign(q, { oleh: p, tahan: 0, spin: 0 }); q.actionTime = 0;
-    g.events.push({ type: 'raih', by: p, on: q });
+    p.sambar = q.prone && (manusia(g, p) || random() < 0.5); const S = p.sambar ? SAMBAR : BANTING; begin(p, 'slam', p.sambar ? 'sambar' : q.prone ? 'bantingb' : 'banting', S.time); begin(q, 'dibanting', p.sambar ? 'disambar' : q.prone ? 'dibantingb' : 'dibanting', S.jatuh + 1.94);
+    Object.assign(p, { target: q, spin: 0, cengkeram: [q.x - p.x, q.z - p.z] }); Object.assign(q, { oleh: p, tahan: 0, spin: 0 }); q.actionTime = 0;
+    g.events.push({ type: 'raih', by: p, on: q, sambar: p.sambar });
     return;
   }
   const a = atan2(q.dz, q.dx), to = atan2(p.dz, p.dx) + (q.prone ? 0 : PI), w = a + wrap(to - a) * (1 - exp(-16 * dt)); q.dx = cos(w); q.dz = sin(w);
@@ -698,16 +764,18 @@ function updateSlam(g, p, dt, random) {
     const kuat = (q.guard > 0 ? TUNE.slamGuard : TUNE.slamWall) + 0.4 * (q.stamina + 0.4 * q.energy - p.stamina - 0.4 * p.energy) + (q.tahan ? TUNE.slamDeny : 0) - 0.3 * q.sakit + 0.3 * (q.s.kuat - p.s.kuat);
     if (random() < clamp(kuat, 0.03, 0.9)) return lepas(g, p, q);
   }
-  const v = t < B.uji ? 1.6 : t < B.angkat ? 0.5 : t < B.jatuh ? 1.3 : 0, gap = t < B.angkat ? lerp(0.62, 0.36, clamp(t / B.angkat, 0, 1)) : lerp(0.36, 0.82, clamp((t - B.angkat) / (B.jatuh - B.angkat), 0, 1) ** 1.5);
+  const k = clamp((t - 0.15) / 0.65, 0, 1), lewat = k * k * (3 - 2 * k), geser = p.sambar ? 0.36 * sin(PI * clamp((t - 0.1) / 0.45, 0, 1)) + 0.16 * lewat : 0;
+  const v = p.sambar ? (t < 0.15 ? 1.2 : t < B.jatuh ? 3 : 0) : t < B.uji ? 1.6 : t < B.angkat ? 0.5 : t < B.jatuh ? 1.3 : 0, gap = p.sambar ? lerp(0.5, -1.25, lewat) : t < B.angkat ? lerp(0.62, 0.36, clamp(t / B.angkat, 0, 1)) : lerp(0.36, 0.82, clamp((t - B.angkat) / (B.jatuh - B.angkat), 0, 1) ** 1.5);
   p.vx = p.dx * v; p.vz = p.dz * v; p.spin = 0; advance(p, dt);
-  q.x = clamp(p.x + p.dx * gap, 0.8 - OUT_X, OUT_X - 0.8); q.z = clamp(p.z + p.dz * gap, 0.8 - OUT_Z, OUT_Z - 0.8); q.vx = p.vx; q.vz = p.vz;
+  const tarik = clamp(t / 0.16, 0, 1), [ax, az] = p.cengkeram; // ditarik mulus dari tempatnya dicengkeram
+  q.x = clamp(p.x + lerp(ax, p.dx * gap - p.dz * geser, tarik), 0.8 - OUT_X, OUT_X - 0.8); q.z = clamp(p.z + lerp(az, p.dz * gap + p.dx * geser, tarik), 0.8 - OUT_Z, OUT_Z - 0.8); q.vx = p.vx; q.vz = p.vz;
   if (t < B.jatuh) return;
-  const f = 0.95 * (0.6 + 0.4 * p.stamina);
+  const f = (p.sambar ? 1.4 : 0.95) * (0.6 + 0.4 * p.stamina);
   q.sakit = min(1, q.sakit + f * TUNE.hurt); q.angry = 6; q.guard = max(q.guard, TUNE.guard); q.stamina = max(0, q.stamina - 0.03);
   if (random() < TUNE.revenge) { q.balas = p; q.balasT = 8; }
   Object.assign(q, { move: 'down', moveT: 0, moveEnd: 1.94 + 0.9 * q.sakit, oleh: null, vx: p.dx * 0.8, vz: p.dz * 0.8, injak: 0 }); p.target = null;
   q.actionTime = B.jatuh + q.moveEnd;
-  g.events.push({ type: 'banting', by: p, on: q });
+  g.events.push({ type: 'banting', by: p, on: q, sambar: p.sambar }); lukai(g, p, q, f, true);
 }
 // Cengkeraman terlepas: penyerangnya terdorong mundur dan terhuyung.
 function lepas(g, p, q) {
@@ -735,12 +803,12 @@ function bahu(g, p) {
 // ---- wasit ----
 // Satu-satunya pelanggaran: tekel yang mengenai kaki tanpa menyentuh bola. Dicatat dulu: kalau tim korban tetap menguasai bola, permainan diteruskan (advantage).
 function foul(g, by, on, random) {
-  if (by.alibi > 0 || g.restart || g.goal || g.foul) return;
+  if (g.bebas || by.alibi > 0 || g.restart || g.goal || g.foul) return;
   by.alibi = 5;
   if (random() > TUNE.refTackle * (1 - 0.25 * by.s.sapu)) return;
-  g.foul = { by, on, t: 0, x: clamp(on.x, 1 - HALF_X, HALF_X - 1), z: clamp(on.z, 1 - HALF_Z, HALF_Z - 1) };
+  g.foul = { by, on, t: 0, belakang: by.dx * on.dx + by.dz * on.dz > 0.3, x: clamp(on.x, 1 - HALF_X, HALF_X - 1), z: clamp(on.z, 1 - HALF_Z, HALF_Z - 1) };
 }
-function judge(g, dt) {
+function judge(g, dt, random = Math.random) {
   const f = g.foul; f.t += dt;
   if (f.t < 0.35) return;
   if (!g.owner && f.t < 1.1) { // bola lepas tetapi teman korban paling dekat: tunggu sebentar
@@ -756,9 +824,10 @@ function judge(g, dt) {
   const s = attackDir(f.on.team), box = s * f.x > HALF_X - BOX_X && abs(f.z) < BOX_Z;
   g.events.push({ type: 'foul', by: f.by, on: f.on, penalty: box });
   if (box) beginRestart(g, 'penalty', f.on.team, s * (HALF_X - SPOT), 0); else beginRestart(g, 'freekick', f.on.team, f.x, f.z);
+  kartuKuning(g, f, random);
 }
 // Isyarat tangan wasit. tiup: meniup peluit; tunjuk: menunjuk arah tim yang mendapat bola; atas: lengan lurus ke atas (offside, tidak langsung); lanjut: kedua lengan menyapu ke depan; bahu: mengangkat bahu.
-function isyarat(g, jenis, arah = 0, time = 1.5) {
+export function isyarat(g, jenis, arah = 0, time = 1.5) {
   const w = g.wasit;
   Object.assign(w, { tanda: { jenis, arah }, wait: time }); act(w, 'w' + jenis + (arah < 0 ? 'R' : 'L'), 0); // berakhiran R: klipnya dicerminkan
 }
@@ -845,9 +914,12 @@ function bolaGocek(p) {
   return [lerp(a[1], b[1], e), lerp(a[2], b[2], e) * p.gocek.sisi, tinggi];
 }
 
-function updateMove(g, p, dt, random) {
-  p.letus = max(0, p.letus - dt); p.bosan = max(0, p.bosan - dt * 0.12);
-  for (const k of ['cooldown', 'jump', 'trap', 'wait', 'safe', 'guard', 'angry', 'alibi', 'balasT', 'diam']) p[k] = max(0, p[k] - dt);
+export function updateMove(g, p, dt, random) {
+  p.letus = max(0, p.letus - dt); p.ekstra = max(0, p.ekstra - dt); p.bosan = max(0, p.bosan - dt * 0.12);
+  for (const k of ['cooldown', 'jump', 'trap', 'wait', 'safe', 'guard', 'angry', 'alibi', 'balasT', 'diam', 'luka', 'celah']) p[k] = max(0, p[k] - dt);
+  if (p.loncat) { const L = p.loncat, h = min(dt, L.sisa); if (p.move || h <= 0) p.loncat = null; else { const k = h / L.sisa; p.x += clamp((L.x - p.x) * k - p.vx * h, -5 * h, 5 * h); p.z += clamp((L.z - p.z) * k - p.vz * h, -5 * h, 5 * h); L.sisa -= h; } }
+  if (p.pingsan && !p.oleh && p.move !== 'down') siuman(g, p);
+  if (!p.luka && p.darah < 1 && !p.pingsan) p.darah = min(1, p.darah + TUNE.sembuh * dt);
   p.sakit = max(0, p.sakit - TUNE.heal * dt);
   if (p.masuk && !p.move && g.restart && !p.keeper && g.players[g.restart.by] !== p) { begin(p, 'ganti', '', Infinity); if (manusia(g, p)) setMe(g, g.players.filter((q) => q.team === p.team && !q.keeper && !fallen(q)).sort((a, b) => apart(a, g.ball) - apart(b, g.ball))[0]); }
   if (!p.move) return;
@@ -884,20 +956,29 @@ function updateMove(g, p, dt, random) {
       }
       shuffle(p, x, z, p.moveT < j.hit && d > 0.52 ? min(4, (d - 0.52) * 9) : 0, x, z, dt);
     } else run(p, q ? q.x - p.x : p.dx, q ? q.z - p.z : p.dz, p.jurus === 'lunge' && p.moveT < j.hit ? 5 : 2.6, dt); // melangkah ke arah sasaran sambil memukul
+    if (j.hit2 && p.struck && !p.kedua && p.moveT >= j.hit2) { p.kedua = true; p.struck = false; } // pukulan kedua dari jurus ganda
     if (!p.struck && p.moveT >= j.hit) {
       p.struck = true;
       const hit = !j.ground ? nearestFoe(g, p, j.reach, 0.45) : q && q.move === 'down' && apart(p, chestOf(q)) < j.reach ? q : null;
       if (hit) strike(g, p, hit, p.jurus, random);
     }
-    const lanjut = p.combo && p.moveT > j.hit + 0.1 && (p.combo === 'kaki' ? j.kaki : j.next);
-    if (lanjut) return attack(g, p, salahSatu(lanjut, random), j.ground ? (q?.move === 'down' && q.injak < TUNE.stompMax ? q : null) : nearestFoe(g, p, 2.4, -0.3));
+    let lanjut = p.combo && (p.combo === 'kaki' ? j.kaki : j.next);
+    if (lanjut) { p.moveEnd = j.time + TUNE.jeda + 0.05; if (p.moveT < j.time + TUNE.jeda) lanjut = null; } // sambungan menunggu gerakan ini selesai dan jedanya lewat
+    let berikut = lanjut && salahSatu(lanjut, random); if (berikut === 'upper') berikut = salahSatu(UPPER, random);
+    if (lanjut) return attack(g, p, berikut, j.ground ? (q?.move === 'down' && q.injak < TUNE.stompMax ? q : null) : nearestFoe(g, p, 2.4, -0.3));
   } else if (p.move === 'fly') {
     // Melayang lurus ke depan dengan kaki terjulur, lalu mendarat dan terhuyung.
     const j = JURUS[p.jurus], q = p.target, t = p.moveT, rem = t - j.turun + 0.04, sisa = q ? (q.x - p.x) * p.dx + (q.z - p.z) * p.dz - 0.75 * j.reach : 9; // lompatannya diukur supaya kaki sampai tepat saat terjulur
-    const v = (t < j.hit ? clamp(sisa / (j.hit - t + dt), 0, t < 0.1 ? 4.5 : 7) : rem < 0 ? 7 : 7 * exp(-7 * rem)) * (p.struck ? 0.25 : 1); // tenaganya pindah ke korban
+    const v = (t < j.hit ? clamp(sisa / (j.hit - t + dt), 0, t < 0.1 ? 4.5 : 7) : j.naik ? 1.6 * exp(-3 * (t - j.hit)) : rem < 0 ? 7 : 7 * exp(-7 * rem)) * (p.struck ? 0.25 : 1); // tenaganya pindah ke korban
     p.vx = p.dx * v; p.vz = p.dz * v; p.spin = 0;
     advance(p, dt);
     if (!p.struck && t >= j.hit && t < j.last) for (const q of g.players) if (q.team !== p.team && !fallen(q) && (q.x - p.x) * p.dx + (q.z - p.z) * p.dz < j.reach && apart(q, { x: p.x + p.dx * 0.6, z: p.z + p.dz * 0.6 }) < 1) { p.struck = true; strike(g, p, q, p.jurus, random); break; }
+  } else if (p.move === 'sundul') { // menjatuhkan diri ke depan; kening bertemu bola sekitar 0,22 detik sesudah lepas landas, lalu meluncur di rumput
+    const t = p.moveT, v = t < 0.26 ? clamp((p.lesat - 0.75) / 0.2, 1.5, 6) : 4.4 * exp(-5 * (t - 0.26)), { ball } = g; p.vx = p.dx * v; p.vz = p.dz * v; p.spin = 0; advance(p, dt);
+    if (!p.struck && t > 0.12 && t < 0.34 && !g.owner && !g.restart && ball.y > 0.35 && ball.y < 1.5 && apart(ball, { x: p.x + p.dx * 0.75, z: p.z + p.dz * 0.75 }) < 0.6 && !(t < 0.31 && ball.y + ball.vy * dt > 0.4 && menghampiri({ ...ball, y: 9 }, { x: p.x + p.dx * 0.75, z: p.z + p.dz * 0.75, vx: p.vx, vz: p.vz }, dt))) { p.struck = true; head(g, p, random); }
+  } else if (p.move === 'tangkis') { // menghadap lawan terdekat, boleh bergeser pelan
+    const foe = g.players.filter((q) => q.team !== p.team && !fallen(q)).sort((a, b) => apart(a, p) - apart(b, p))[0], m = p.mau || [0, 0]; shuffle(p, m[0], m[1], p.tahanT > 0 ? 0 : 1.4 * hypot(...m), foe && apart(foe, p) < 4 ? foe.x - p.x : p.dx, foe && apart(foe, p) < 4 ? foe.z - p.z : p.dz, dt);
+    if (p.tahanT > 0 && (p.tahanT -= dt) <= 0) act(p, 'tangkis');
   } else if (p.move === 'gocek') {
     updateGocek(g, p, dt, random);
     if (!p.move) return;
@@ -925,7 +1006,7 @@ function updateMove(g, p, dt, random) {
   } else if (p.move === 'ganti') {
     // Berlari ke garis tepi terdekat; penggantinya masuk dari sana.
     const z = (sign(p.z) || 1) * (HALF_Z + 1.5) - p.z;
-    if (!p.masuk) p.move = ''; else if (abs(z) > 0.3) run(p, 0, z, TUNE.run * 1.1, dt); else { tukar(g, p); p.move = ''; p.think = 0; }
+    if (!p.masuk) p.move = ''; else if (abs(z) > 0.3) run(p, 0, z, p.nyawa <= 0 ? 3.4 : TUNE.run * 1.1, dt); else { tukar(g, p); p.move = ''; p.think = 0; }
     return;
   } else { // tergeletak atau terhuyung
     const drag = exp(-5 * dt);
@@ -933,7 +1014,7 @@ function updateMove(g, p, dt, random) {
     advance(p, dt);
   }
   if (p.moveT >= p.moveEnd) {
-    if (p.move === 'down') { p.safe = TUNE.safe; p.injak = 0; if (p.keeper) p.cooldown = 0; } else if (p.move !== 'stun') p.wait = { punch: TUNE.waitPunch, fly: TUNE.waitFly, slam: TUNE.waitSlam, sodok: 0.45, bahu: 0.5, gocek: 0.25, kecoh: 0 }[p.move] ?? TUNE.waitTackle;
+    if (p.move === 'down') { p.safe = TUNE.safe; p.injak = 0; if (p.keeper) p.cooldown = 0; } else if (p.move !== 'stun') p.wait = manusia(g, p) && (p.move === 'punch' || p.move === 'fly') ? TUNE.jeda : { punch: TUNE.waitPunch, fly: TUNE.waitFly, sundul: 0.2, slam: TUNE.waitSlam, sodok: 0.45, bahu: 0.5, gocek: 0.25, kecoh: 0, tangkis: 0 }[p.move] ?? TUNE.waitTackle;
     Object.assign(p, { move: '', gocek: null, target: null, dodger: null, combo: false, think: 0 });
   }
 }
@@ -942,10 +1023,10 @@ function updateMove(g, p, dt, random) {
 // Sedang berkelahi: kendali tidak pindah ke teman pembawa bola selama jurus berjalan, dan sebentar sesudahnya selama lawan masih tergeletak di dekat Anda.
 function brawling(g, team = 0) {
   const K = g.kendali[team], me = g.players[K.me];
-  return ['tackle', 'punch', 'fly', 'slam', 'dibanting', 'sodok', 'bahu'].includes(me.move) || (K.hajar > 0 && !!nearestDown(g, me, 3.5));
+  return ['tackle', 'punch', 'fly', 'slam', 'tangkis', 'dibanting', 'sodok', 'bahu'].includes(me.move) || (K.hajar > 0 && !!nearestDown(g, me, 3.5));
 }
 
-function setMe(g, p) {
+export function setMe(g, p) {
   const i = g.players.indexOf(p), K = g.kendali[p.team];
   if (!K || p.keeper || i === K.me || g.kunci) return;
   const old = g.players[K.me];
@@ -956,15 +1037,45 @@ function setMe(g, p) {
 
 // Aksi bola pemain Anda. power: 0..1 dari lamanya tombol ditahan, atau true = ketukan singkat (tenaga otomatis).
 const AKSI = ['kick', 'curl', 'drive', 'pass', 'lob', 'through'], UMPAN = ['pass', 'lob', 'through'];
-function play(g, p, { type, power, x, z }) {
+function play(g, p, { type, power, x, z, bidik }) {
   power = power === true ? 0 : clamp(power, 0.05, 1);
-  if (UMPAN.includes(type)) passTo(g, p, planPass(g, p, type, power, x, z)); else tembak(g, p, clamp(z, -1, 1), power, type === 'kick' ? '' : type);
+  if (UMPAN.includes(type)) passTo(g, p, planPass(g, p, type, power, x, z)); else tembak(g, p, clamp(z, -1, 1), power, type === 'kick' ? '' : type, bidik);
 }
 
 // Jarak yang diminta tenaga tombol: mendatar 5-42 m, melambung 12-58 m.
 export const reachOf = (type, power) => (type === 'lob' ? 12 + 46 * power : 5 + 37 * power);
 // Memilih penerima dan jenis umpan; dipakai saat tombol dilepas dan untuk penanda sasaran selagi tombol ditahan.
+// Umpan silang. Dari sisi lapangan di sepertiga lawan, umpan lambung berubah mesin: bukan lagi ke kaki teman di arah itu, melainkan ke titik serang di depan gawang.
+// Tenaga memilih titiknya (pelan = tiang dekat, sedang = titik penalti, kuat = tiang jauh), ketukan memilih yang paling berpeluang, stik ke belakang = tarikan mendatar ke luar kotak.
+// Dari 31-42 m bola dikirim lebih awal ke belakang garis bek; di dekat garis gawang tombol terobosan menjadi umpan keras menyusur mulut gawang.
+export const disayap = (p, jauh = 31) => attackDir(p.team) * p.x > HALF_X - jauh && abs(p.z) > 13;
+export function silang(g, p, power = 0, x = 0, z = 0, datar = false) {
+  if (g.restart || p.keeper || p.hold || !disayap(p, datar ? 15 : 42)) return null;
+  const s = attackDir(p.team), sisi = sign(p.z), tarik = s * x < -0.35, calon = [];
+  const awal = !disayap(p); if (awal && s * x < 0.2 && abs(x) + abs(z) > 0.1 && sisi * z > -0.4) return null; // dari jauh hanya kalau memang diarahkan ke depan gawang
+  for (const nama of tarik ? ['tarik'] : datar ? ['mendatar'] : awal ? ['awal'] : ['dekat', 'titik', 'jauh']) {
+    const S = SILANG[nama], rendah = !S.y, pusat = { x: s * (HALF_X - S.titik[0]), z: sisi * S.titik[1] };
+    for (const q of g.players) {
+      if (q.team !== p.team || q === p || q.keeper || grounded(q) || offside(g, q)) continue;
+      // Bola dikirim ke ujung lari penyundulnya: tepat di titik serang kalau ia sempat, selebihnya sejauh yang terkejar.
+      const qx = q.x + q.vx * 0.3, qz = q.z + q.vz * 0.3, lari = hypot(qx - pusat.x, qz - pusat.z), t = rendah ? hypot(pusat.x - g.ball.x, pusat.z - g.ball.z) / S.v : clamp(hypot(pusat.x - g.ball.x, pusat.z - g.ball.z) / S.v, 0.75, 1.9), k = min(1, (hypot(q.vx, q.vz) * 0.35 + 4.6) * t / (lari || 1)), telat = lari * (1 - k) / 6;
+      const at = { x: qx + (pusat.x - qx) * k, z: qz + (pusat.z - qz) * k }, d = hypot(at.x - g.ball.x, at.z - g.ball.z); if (telat > 1.1 || d < 7) continue;
+      const mau = !power || rendah || awal ? 0 : -1.4 * abs(power - { dekat: 0.2, titik: 0.55, jauh: 0.9 }[nama]);
+      calon.push({ q, how: rendah ? '' : 'lob', gap: d, at, t, ok: chance(g, p.team, q, { ...at, d, t, v: d / t }, rendah ? '' : 'lob'), silang: nama, nilai: mau - 0.35 * max(0, telat) - 0.012 * lari + 0.25 * q.s.sundul });
+    }
+  }
+  return calon.sort((a, b) => b.nilai + b.ok - a.nilai - a.ok)[0] || null;
+}
+// Selama bola di sayap, tiga penyerang mengisi tiang dekat, titik penalti, dan tiang jauh; yang keempat menunggu tarikan di luar kotak.
+function isiKotak(g, p) {
+  const o = g.owner || (g.pass?.silang && g.pass.by); if (!o || o.team !== p.team || o === p || p.role === 'BT' || p.role === 'BK' || !disayap(o)) return null;
+  const s = attackDir(p.team), sisi = sign(s * o.z) || 1, isi = g.players.filter((q) => q.team === p.team && q !== o && !fallen(q) && (q.role === 'PY' || q.role === 'SY' || q.role === 'GL')).sort((a, b) => goalDist(a.team, a) - goalDist(b.team, b)), i = isi.indexOf(p);
+  if (i > 3 || i < 0) return null; if (i === 3) return [HALF_X - SILANG.tarik.titik[0], sisi * SILANG.tarik.titik[1]];
+  const urut = isi.slice(0, 3).sort((a, b) => sisi * s * (b.z - a.z)).indexOf(p), [u, w] = SILANG[['dekat', 'titik', 'jauh'][urut]].titik; return [HALF_X - u - (g.owner && s * o.x < HALF_X - 12 ? 3.5 : 0), sisi * w]; // menahan lari sampai pengumpannya hampir di garis
+}
+
 function planPass(g, p, type, power, x, z) {
+  if (type === 'lob' || type === 'through') { const c = silang(g, p, power, x, z, type === 'through'); if (c) return c; }
   const d = hypot(x, z), dir = d < 0.1 ? [p.dx, p.dz] : [x / d, z / d], hands = p.hold && !p.keeper, want = power && reachOf(type, power), lob = type === 'lob' && !hands;
   if (type === 'through' && !hands) { const plan = bestThrough(g, p, { dir, want }); if (plan) return plan; } // tidak ada celah: umpan biasa
   if (lob && !g.restart && !p.keeper && goalDist(p.team, p) < 24 && dir[0] * attackDir(p.team) > 0.7 && !bestPass(g, p, { dir, lob, cone: 0.8 })) return { chip: true, z }; // tidak ada teman di depan: cungkil ke gawang
@@ -985,28 +1096,28 @@ function planPass(g, p, type, power, x, z) {
 }
 // Ke mana umpan akan pergi kalau tombolnya dilepas sekarang, atau null.
 export function preview(g, input) {
-  const { hold } = input, p = g.owner;
+  const { hold } = input, p = g.owner, [ax, az] = input.tuju || [input.x, input.z];
   if (!hold || !p || p.team || p.shot || !UMPAN.includes(hold.type) || (p !== g.players[g.me] && !p.keeper)) return null;
-  const plan = planPass(g, p, hold.type, clamp(hold.power, 0.05, 1), input.x, input.z);
+  const plan = planPass(g, p, hold.type, clamp(hold.power, 0.05, 1), ax, az);
   if (plan.chip || !plan.q) return null;
   const a = plan.at || aim(g, plan.q, plan.how);
   return { x: a.x, z: a.z, to: plan.q };
 }
 
-function control(g, K, input, dt, random) {
+export function control(g, K, input, dt, random) {
   const { team } = K, me = g.players[K.me], { ball, owner, restart } = g, steer = hypot(input.x, input.z) > 0.1, mine = owner === me;
   if (me.queue && (me.queue.t -= dt) < 0) me.queue = null;
   const type = AKSI.find((k) => input[k]), keeper = !g.kunci && owner?.keeper && owner.team === team ? owner : null, holder = mine ? me : keeper;
   const coming = g.pass?.to === me || (!owner && apart(ball, me) < 4);
-  K.press = !holder && input.hold?.type === 'kick'; // tahan tendang tanpa bola: teman terdekat ikut menekan
+  K.press = !holder && !input.sprint && input.hold?.type === 'kick'; // tahan tendang tanpa bola: teman terdekat ikut menekan
   K.armed = !!(holder || coming); // tenaga tombol hanya berarti kalau ada bola untuk ditendang
   if (type) {
-    const order = { type, power: input[type], x: input.x, z: input.z };
+    const [ax, az] = input.tuju || [input.x, input.z], order = { type, power: input[type], x: ax, z: az, bidik: input.bidik }; // tuju: arah kamera bidik
     if (type === 'pass' && K.skip) K.skip = false; // tombol yang sama baru saja dipakai berganti pemain
     else if (holder) play(g, holder, order);
-    else if (coming) me.queue = { ...order, t: 0.45 }; // dilepas sebelum bola sampai: langsung dimainkan pada sentuhan pertama
+    else if (coming) me.queue = { ...order, t: g.voli === me ? 1.4 : 0.45 }; // dilepas sebelum bola sampai: langsung dimainkan pada sentuhan pertama
     else if (g.kunci && type === 'pass' && owner?.team === team) minta(g, me);
-    else if (type === 'curl') sodok(g, me); else if (type === 'drive') bahu(g, me); else if (type === 'through') K.maju = 2.2; // bertahan: tombol yang sama merebut bola
+    else if (type === 'kick') { if (input.sprint && owner?.team !== team && !restart) tendangLari(g, me, random); } else if (type === 'curl') sodok(g, me); else if (type === 'drive') bahu(g, me); else if (type === 'through') K.maju = 2.2; // bertahan: tombol yang sama merebut bola
   }
   if (input.ganti) {
     K.skip = false;
@@ -1016,18 +1127,21 @@ function control(g, K, input, dt, random) {
       if (best) { setMe(g, best); K.meT = -1.2; K.skip = true; return; }
     }
   }
+  if (g.kunci) jalanan(g, me, input, steer, mine, holder);
   if ((input.gocek || input.pelangi) && mine) gocek(g, me, input.x, input.z, input.sprint, random, input.pelangi ? 'pelangi' : '');
   if ((input.punch || input.fly) && me.move === 'punch') me.combo = input.fly ? 'kaki' : 'tangan'; // ditekan lagi sebelum selesai: disambung, tangan dan kaki boleh dicampur
+  if (input.tangkis && !holder) tangkis(g, me);
+  if (me.move === 'tangkis') { me.mau = steer ? [input.x, input.z] : null; if (input.punch && me.moveT > 0.1) { me.move = ''; me.wait = 0; me.celah = 0.1; punch(g, me); } else if (input.slam) { me.move = ''; me.wait = 0; } }
   me.siaga = false; me.kejar = owner?.team === 1 - team; // mengejar pembawa bola lebih hemat tenaga
-  if (input.jurus && mulaiPamungkas(g, me)) return;
+  if ((input.jurus && mulaiPamungkas(g, me)) || (input.jurus2 && mulaiPamungkas(g, me, g.jurus2[team]))) return;
   if (me.move === 'dibanting' && me.moveT < BANTING.uji && (input.slam || input.punch || input.tackle || input.fly)) me.tahan = 1; // meronta tepat waktu
   if (me.move || (restart && g.players[restart.by] === me)) return;
   me.mau = steer ? [input.x / hypot(input.x, input.z), input.z / hypot(input.x, input.z)] : null;
   const speed = (input.sprint ? TUNE.sprint : TUNE.run) * (mine ? TUNE.dribble + 0.04 * me.s.giring : 1);
   // Penerima operan menjemput bolanya sendiri sampai bola di kaki; arah tombol Anda berlaku mulai sentuhan pertama.
-  const x = me.ex - me.x, z = me.ez - me.z, d = hypot(x, z);
-  if (g.pass?.to === me && !owner && g.since < 4) {
-    if (d < 0.5) shuffle(me, 0, 0, 0, ball.x - me.x, ball.z - me.z, dt); else run(me, x, z, min(input.sprint || g.pass.how === 'terobos' || me.eta < 0.4 && d > 1.5 ? TUNE.sprint : TUNE.run * 1.04, d * 2.5 + 1), dt);
+  const x = me.ex - me.x, z = me.ez - me.z, d = hypot(x, z), S = me.sergap;
+  if (S) { S.t -= dt; me.vx = S.x * 8.6; me.vz = S.z * 8.6; shuffle(me, S.x, S.z, 8.6, ball.x - me.x, ball.z - me.z, dt); if (S.t <= 0) me.sergap = null; } else if (g.pass?.to === me && !owner && g.since < 4) {
+    if (d < 0.5) shuffle(me, 0, 0, 0, ball.x - me.x, ball.z - me.z, dt); else run(me, x, z, min(input.sprint || g.pass.silang || g.pass.how === 'terobos' || me.eta < 0.4 && d > 1.5 ? TUNE.sprint : TUNE.run * 1.04, d * 2.5 + 1), dt);
   } else if (owner?.team === 1 - team && !restart) bertahan(g, me, input, steer, dt);
   else if (!owner && !restart && !steer && input.sprint) kejar(g, me, dt);
   else if (mine && !steer && me.trap <= 0 && !me.shot && nearFoe(g, me) < 2) { // diam saat ditempel: badan membelakangi lawan, melindungi bola
@@ -1038,6 +1152,30 @@ function control(g, K, input, dt, random) {
   if (input.punch) punch(g, me);
   if (input.fly) flyKick(g, me, random);
   if (input.slam) slam(g, me);
+}
+
+// Gerak khas mode legenda. Tenaga ekstra: lari cepat ditekan dua kali, ledakan pendek yang juga menang saat berebut bola. Sergap: gerak tipu saat bertahan = terjangan ke samping. Angkat: bola dicungkil ke udara untuk dihajar sendiri.
+export const EKSTRA = { lama: 1.3, isi: 9 }, SERGAP = 0.24;
+function jalanan(g, me, input, steer, mine, holder) {
+  if (g.owner && g.owner !== me) g.voli = null;
+  if (me.move || me.shot || fallen(me)) { me.sergap = null; return; }
+  if (input.ekstra && g.simpan >= 1 && steer && !g.restart) { g.simpan = 0; me.ekstra = me.letus = EKSTRA.lama; me.tired = false; me.energy = max(me.energy, 0.35); g.events.push({ type: 'ekstra', by: me }); }
+  if (input.gocek && !holder && !me.sergap && me.energy > 0.14 && !me.tired) {
+    const d = apart(me, g.ball) || 1, [x, z] = steer ? [input.x / hypot(input.x, input.z), input.z / hypot(input.x, input.z)] : [(g.ball.x - me.x) / d, (g.ball.z - me.z) / d];
+    me.sergap = { x, z, t: SERGAP }; habis(me, 0.12); act(me, 'sodok'); g.events.push({ type: 'sergap', by: me });
+  }
+  if (input.angkat && mine && !g.restart && !me.hold && me.trap <= 0) {
+    act(me, 'kuraR'); launch(g, me, me.vx + me.dx * 1.1, 6.2, me.vz + me.dz * 1.1, 0, 0.02);
+    g.voli = me; g.att = me.team; me.cooldown = 0.4; g.pass = { to: me, by: me, how: 'lob', x: g.ball.x + g.ball.vx * 1.1, z: g.ball.z + g.ball.vz * 1.1 }; g.events.push({ type: 'angkat', by: me });
+  }
+}
+// Teman yang paling siap menerima memanggil bola selagi Anda membawanya.
+function memanggil(g, dt, random) {
+  const me = g.players[g.me]; if (g.panggil && ((g.panggil.t -= dt) <= 0 || g.owner !== me)) g.panggil = null;
+  if (g.owner !== me || g.restart || (g.panggilT -= dt) > 0) return;
+  g.panggilT = 2.6 + 2 * random(); const plan = bestPass(g, me, { cone: -1 }); if (!plan?.q || plan.ok < 0.5) return;
+  const q = plan.q, kata = silang(g, me) ? 'Umpan silang!' : goalDist(0, q) < 24 ? 'Depan gawang!' : nearFoe(g, q) > 7 ? 'Kosong, Mas!' : 'Sini, sini!';
+  g.panggil = { by: q, t: 2.2 }; if (!q.move && hypot(q.vx, q.vz) < 4) act(q, 'minta'); g.events.push({ type: 'panggil', by: q, kata });
 }
 
 // Tombol lari cepat tanpa arah: mengejar bola sendiri. Pembawa bola dipotong di titik temu, bukan dibuntuti dari belakang.
@@ -1075,7 +1213,7 @@ function nilai(g, baru) {
     if (e.type === 'goal') n += e.by.team ? -0.25 : e.by === me ? 0 : e.by === g.umpanku ? 0.9 : 0.15; // umpan matang
     g.nilai = clamp(g.nilai + n, 1, 10);
   }
-  if (g.pass?.by === me) g.kukirim = g.pass; else if (g.kukirim) { if (g.owner === g.kukirim.to) { g.nilai = min(10, g.nilai + 0.05); g.statku.umpan++; } else if (g.owner?.team === 1) { g.nilai = max(1, g.nilai - 0.07); g.umpanku = null; } if (g.owner) g.kukirim = null; }
+  if (g.pass?.by === me && g.pass.to !== me) g.kukirim = g.pass; else if (g.kukirim) { if (g.owner === g.kukirim.to) { g.nilai = min(10, g.nilai + 0.05); g.statku.umpan++; } else if (g.owner?.team === 1) { g.nilai = max(1, g.nilai - 0.07); g.umpanku = null; } if (g.owner) g.kukirim = null; }
 }
 
 // ---- otak tim, 10 kali per detik ----
@@ -1085,7 +1223,7 @@ function brain(g) {
   const { owner, ball, players } = g;
   if (!owner) {
     Object.assign(ghost, ball);
-    for (const s of path) { s.x = ghost.x; s.y = ghost.y; s.z = ghost.z; fly(ghost, 0.05); fly(ghost, 0.05); }
+    for (const s of path) { s.x = ghost.x; s.y = ghost.y; s.z = ghost.z; fly(ghost, 0.05); fly(ghost, 0.05); dinding(ghost, g.bebas); }
   }
   for (const p of players) {
     const late = (p.move && p.move !== 'gocek' ? p.moveEnd - p.moveT : 0) + (p.team === g.att ? 0 : (1 - 0.3 * p.s.reaksi) * max(0, (g.pass?.how === 'lob' ? TUNE.readLob : TUNE.read) + (p.cpu ? TUNE.readYou : 0) - g.since)), v = 6.2; // lawan pengoper terlambat membaca arah bola
@@ -1106,8 +1244,10 @@ function brain(g) {
       const s = attackDir(p.team), rival = min(...players.filter((q) => q.team !== p.team && !fallen(q)).map((q) => q.eta));
       while (i + 1 < path.length && s * path[i].x < s * g.pass.x - 1 && (i + 1) * 0.1 < rival - 0.25) i++;
     }
+    // Umpan silang disambut di udara: titik temu diambil saat bola turun setinggi kening, bukan menunggu jatuh ke tanah.
+    if (g.pass?.silang && g.pass.how && p.team === g.pass.by.team && !p.keeper && hypot(p.x - g.pass.x, p.z - g.pass.z) < 14) { let j = 1; while (j < path.length - 1 && (path[j].y > 2.05 || path[j].y > path[j - 1].y)) j++; if (hypot(path[j].x - p.x, path[j].z - p.z) - 0.6 < TUNE.sprint * (j * 0.1 + 0.25)) { i = j; d = hypot(path[j].x - p.x, path[j].z - p.z) - 0.6; } }
     const s = path[min(i, path.length - 1)];
-    p.ex = clamp(s.x, 0.4 - HALF_X, HALF_X - 0.4); p.ez = clamp(s.z, 0.2 - HALF_Z, HALF_Z - 0.2);
+    const bx = g.bebas ? OUT_X - 0.9 : HALF_X - 0.4, bz = g.bebas ? OUT_Z - 0.9 : HALF_Z - 0.2; p.ex = clamp(s.x, -bx, bx); p.ez = clamp(s.z, -bz, bz);
     p.eta = i < path.length ? i * 0.1 + max(0, d) * 0.02 : 3.5 + d / v + late;
   }
   for (const team of [0, 1]) {
@@ -1148,6 +1288,7 @@ const urgent = (d, back) => (d > (back ? 10 : 18) ? TUNE.sprint : d > (back ? 5 
 function planSerang(g, p, u, w, random) {
   const s = attackDir(p.team), { owner, ball, restart } = g, near = apart(p, ball), wide = p.role === 'BK', cepat = g.balik > 0 ? 1.7 : 1; // cepat: serangan balik sesaat sesudah merebut bola
   const runs = (p.role === 'PY' ? 0.32 : p.role === 'SY' ? 0.28 : p.role === 'GL' ? 0.08 * cepat : 0) * SERANG[g.taktik[p.team].serang].lari * cepat * (1 + 0.5 * p.s.posisi);
+  const kotak = isiKotak(g, p); if (kotak) return [min(kotak[0], g.line[p.team] - 0.4), kotak[1]];
   u = min(u, g.line[p.team] - 0.6);
   if (owner && !owner.hold && !restart && near < 38 && p.energy > 0.35) {
     const overlap = wide && s * ball.x > -5 && w * s * ball.z > 0 && u < s * ball.x + 3 && near < 24;
@@ -1225,7 +1366,7 @@ function chase(g, p, dt, random) {
   if (!owner) {
     const x = p.ex - p.x, z = p.ez - p.z, d = hypot(x, z);
     if (d < 0.5) return shuffle(p, 0, 0, 0, ball.x - p.x, ball.z - p.z, dt);
-    return run(p, x, z, min(g.pass?.to === p && d < 3 ? TUNE.run : TUNE.sprint, d * 2.5 + 1), dt);
+    return run(p, x, z, min(g.pass?.to === p && !g.pass.silang && d < 3 ? TUNE.run : TUNE.sprint, d * 2.5 + 1), dt);
   }
   if (p.cpu && g.ki[1] >= 1 && g.jurus[1] === 'badai' && goalDist(0, owner) < 26 && !owner.hold && apart(p, owner) < 9 && random() < 0.3 * dt && mulaiPamungkas(g, p)) return;
   const gx = -attackDir(p.team) * HALF_X - owner.x, d = hypot(gx, owner.z) || 1, gap = apart(p, owner), fast = hypot(owner.vx, owner.vz);
@@ -1256,7 +1397,7 @@ function roam(g, p, dt, random) {
     const d = apart(p, q);
     if (fallen(q)) { if (d < 1.8 && random() < 0.8 * dt) flyKick(g, p, random); } else if (!p.wait) {
       if (d < 1.4) { p.balasT -= 2; const r = random(); return r < TUNE.aiSlam ? slam(g, p) : r < 0.55 ? flyKick(g, p, random) : punch(g, p); }
-      if (d > 2.4 && d < 4 && random() < 0.7 * dt) return flyKick(g, p, random);
+      if (d > 2.4 && d < 4 && random() < 0.7 * dt) return random() < 0.4 ? tendangLari(g, p, random) : flyKick(g, p, random);
       return run(p, q.x - p.x, q.z - p.z, TUNE.run * 1.1, dt);
     }
   }
@@ -1286,6 +1427,7 @@ function decide(g, p, random) {
   }
   best += TUNE.aiPatient * SERANG[g.taktik[p.team].serang].sabar * here * max(0, 1 - p.held / 2.5); // jangan langsung dioper terus: bola dibawa dulu sebentar
   if (p.cpu && g.ki[1] >= 1 && !PAMUNGKAS[g.jurus[1]].bertahan && goalDist(1, p) < 32 && random() < TUNE.aiPamungkas && mulaiPamungkas(g, p)) return;
+  if (p.cpu && g.ki[1] >= KEDUA && g.ki[1] < 1 && goalDist(1, p) < 28 && random() < TUNE.aiPamungkas * 0.16 && mulaiPamungkas(g, p, g.jurus2[1])) return; // komputer lebih suka menabung untuk jurus utamanya
   // Menembak: peluang turun dengan jarak, sudut sempit, dan badan yang menghalangi.
   const d = goalDist(p.team, p), open = abs(HALF_X - s * p.x) / (d || 1);
   if (d < 27 && open > 0.35) {
@@ -1304,6 +1446,8 @@ function decide(g, p, random) {
     const q = g.players[g.me], gap = apart(p, q), plan = ['', 'lob'].map((how) => ({ q, how, gap, ok: chance(g, 0, q, aim(g, q, how), how) })).sort((a, b) => b.ok - a.ok)[0];
     if (gap > 3 && gap < 45 && plan.ok > 0.3) { g.minta = 0; return passTo(g, p, plan); }
   }
+  if (disayap(p) && p.held > 0.35 && random() < 0.3 * (1 + 0.8 * p.s.silang)) { const c = (disayap(p, 15) && random() < 0.35 && silang(g, p, 0, 0, 0, true)) || silang(g, p); if (c && c.ok > 0.34) return passTo(g, p, c); }
+  else if (disayap(p, 42) && p.held > 0.5 && random() < 0.05 * (1 + p.s.silang)) { const c = silang(g, p, 0, s, 0); if (c && c.ok > 0.5) return passTo(g, p, c); }
   let pass = bestPass(g, p);
   if (random() < TUNE.aiThrough * (1 + 0.7 * p.s.visi)) { const gap = bestThrough(g, p); if (gap && gap.ok > 0.68 && (!pass || gap.score > pass.score)) pass = gap; }
   if (pass && pass.score + random() * 0.02 > best) return passTo(g, p, pass);
@@ -1353,7 +1497,7 @@ function jatuh(k, side, gaya, miss) {
   act(k, gaya + (side * attackDir(k.team) > 0 ? 'R' : 'L'));
 }
 // Selama menjatuhkan diri, berbaring, lalu bangkit. Yang mendekap bola berguling ke lutut dulu; yang tidak, melompat bangun.
-function guling(g, k, dt) {
+export function guling(g, k, dt) {
   const t = k.diveT += dt, s = attackDir(k.team);
   k.dive = max(0, k.dive - dt); k.vx = 0; k.spin = 0;
   const w = atan2(k.dz, k.dx) + wrap((s > 0 ? 0 : PI) - atan2(k.dz, k.dx)) * (1 - exp(-14 * dt)); k.dx = cos(w); k.dz = sin(w);
@@ -1366,6 +1510,13 @@ function guling(g, k, dt) {
 }
 
 const SAMBUT = { lompat: 0.32, catch: 0.17, pungut: 0.28 }; // detik sejak gerakan mulai sampai tangan di bola
+// Memegang bola dengan tenang: kiper memantulkan bola atau menyuruh temannya maju, pemain yang berdiri menahan bola menenangkan tempo atau menunjuk ruang kosong. Hanya gerak tangan.
+function santai(g, p, dt) {
+  const tangan = p.keeper && p.hold; p.tenang = (p.tenang || 0) + dt;
+  if (g.restart || p.move || p.shot || p.queue || p.dive > 0 || (tangan ? p.held < 0.35 : p.hold || p.sisa || hypot(p.vx, p.vz) > 0.5 || nearFoe(g, p) < 4)) { p.tenang = min(p.tenang, 0); return; }
+  if (p.tenang < (tangan ? 0 : 1.1)) return;
+  act(p, (tangan ? ['kpantul', 'ktunjuk'] : ['atur', 'arah'])[(p.actionId + p.num) % 2]); p.tenang = tangan ? -1.7 : -2.6;
+}
 function runKeeper(g, k, dt, random) {
   const { ball, owner } = g, s = attackDir(k.team), gx = -s * HALF_X, jauh = hypot(ball.x - gx, ball.z), foe = owner && owner.team !== k.team ? owner : null;
   k.siaga = jauh < 34;
@@ -1373,13 +1524,13 @@ function runKeeper(g, k, dt, random) {
   if (g.restart?.type === 'penalty' && g.restart.team !== k.team) return shuffle(k, gx + s * 0.4 - k.x, 0.5 * sin(g.restart.t * 2.6) - k.z, min(4, hypot(gx + s * 0.4 - k.x, k.z) * 4 + 0.6), ball.x - k.x, ball.z - k.z, dt); // menari di garis untuk mengganggu penendang
   if (owner === k) {
     if (g.restart) return;
-    if (!k.shot && k.held > (k.hold ? 1.5 : 0.3)) distribute(g, k, random);
+    if (!k.shot && k.held > (k.hold ? 1.9 : 0.3) && !(k.action === 'kpantul' && k.tenang < -0.55)) distribute(g, k, random);
     const to = tuju(k), maju = k.hold && HALF_X - abs(k.x) < 13;
     if (k.hold && !k.shot && maju && k.held > 0.6) return run(k, s, 0, 2.6, dt); // membawa bola ke tepi kotak sambil mencari teman
     return shuffle(k, 0, 0, 0, to ? to.x - k.x : s, to ? to.z - k.z : 0, dt);
   }
   const r = owner ? null : ramal(g, k);
-  if (r && r.masuk && (g.since > TUNE.react * (1 - 0.6 * k.s.REF) || g.pamungkas)) { // ancang-ancang jurus sudah dibaca, jadi tidak perlu waktu bereaksi
+  if (r && r.masuk && (g.since > (TUNE.react + g.kejut) * (1 - 0.6 * k.s.REF) || g.pamungkas)) { // ancang-ancang jurus sudah dibaca, jadi tidak perlu waktu bereaksi
     const miss = r.z - k.z, a = abs(miss), c = r.y > 1.75 ? 'lompat' : r.y < 0.55 ? 'pungut' : 'catch';
     if (a > 0.7 && a < 3.7 && r.t < min(0.47, 0.2 + 0.13 * a) + (g.pamungkas ? 0.1 : 0)) return jatuh(k, sign(miss), a < 1.15 && r.y < 1.2 ? 'jatuh' : r.y > 0.95 ? 'terbang' : 'dive', a);
     if (a < 0.7 && !k.diam && r.t < SAMBUT[c]) { k.diam = c === 'pungut' ? 0.9 : 0.6; act(k, c); }
@@ -1438,23 +1589,26 @@ function contest(g, dt, random) {
       if (q.team === owner.team || q.cooldown > 0 || q.move) continue;
       const d = q.keeper && q.dive > 0 ? (handGap(q, ball) >= 0 ? 0 : 9) : apart(ball, q);
       if (d > TUNE.reach) continue;
-      const rate = (q.keeper ? 6 : TUNE.steal) * (d < mine ? 1.6 : 0.5) * (owner.sprint ? 1.4 : 1) * (manusia(g, q) ? TUNE.mySteal : 1) * (q.keeper ? 1 : max(0.3, 1 + 0.6 * q.s.rebut - 0.55 * owner.s.giring) / owner.dribel.tubuh) * (owner.gocek ? (owner.gocek.gagal ? 1.4 : 0.3) : 1);
+      const rate = (q.keeper ? 6 : TUNE.steal) * (d < mine ? 1.6 : 0.5) * (owner.sprint ? 1.4 : 1) * (manusia(g, q) ? TUNE.mySteal : 1) * (q.sergap || q.ekstra > 0 ? 2 : 1) * (q.keeper ? 1 : max(0.3, 1 + 0.6 * q.s.rebut - 0.55 * owner.s.giring) / owner.dribel.tubuh) * (owner.gocek ? (owner.gocek.gagal ? 1.4 : 0.3) : 1);
       if (random() < rate * dt) { g.events.push({ type: 'rebut', by: q, on: owner }); if (!q.keeper) act(q, 'sodok'); else if (!q.dive) jatuh(q, sign(ball.z - q.z) || 1, 'jatuh', 0.8); return gain(g, q); }
     }
     return;
   }
   bersiap(g, dt);
-  const v = hypot(ball.vx, ball.vz), fast = v > 13.5, sx = ball.x + ball.vx * 0.2, sz = ball.z + ball.vz * 0.2, sy = ball.y + ball.vy * 0.2 - GRAVITY * 0.02;
+  const v = hypot(ball.vx, ball.vz), fast = v > 13.5, T = 0.28, sx = ball.x + ball.vx * T, sz = ball.z + ball.vz * T, sy = ball.y + ball.vy * T - GRAVITY * T * T / 2; // T: detik dari menolak sampai dahi memukul bola di klip sundulan
   let who = null, near = 9;
   for (const q of g.players) {
     if (q.cooldown > 0 || q.move) continue;
     if (q.keeper && inBox(q)) { const d = handGap(q, ball); if (d >= 0 && d < near) { who = q; near = d; } continue; }
     // Bola lambung sebentar lagi setinggi kepala: melompat lebih dulu supaya keningnya tepat waktu.
-    if (sy > 1.5 && sy < 2.3 && ball.vy < 0 && !q.jump && hypot(sx - q.x - q.vx * 0.2, sz - q.z - q.vz * 0.2) < 0.8 && duel(g, q)) { act(q, 'header'); q.jump = 0.6; }
+    if (sy > 1.45 && sy < 2.12 && ball.vy < 3 && !q.jump && hypot(sx - q.x - q.vx * T, sz - q.z - q.vz * T) < 0.95 && duel(g, q)) { lompatSundul(g, q, random); q.loncat = { x: sx - q.dx * 0.15, z: sz - q.dz * 0.15, sisa: T }; } // sisa jarak ke titik temu ditempuh selagi melompat
+    if (g.since > 0.15 && ball.y < 2 && !q.keeper && goalDist(q.team, q) < 13 && (manusia(g, q) ? q.queue?.type === 'kick' : g.pass?.to === q && g.pass.silang)) { const T = bisaTerbang(q, ball); if (T) { begin(q, 'sundul', 'sundulterbang', 1.46); Object.assign(q, { dx: T.x, dz: T.z, sundul: 'terbang', lesat: T.d }); continue; } }
     const d = apart(ball, q);
     if (ball.y > 2.2 || d > (ball.y > 1.3 ? 0.8 * (1 + 0.15 * q.s.lompat) : fast ? TUNE.cutFast * (1 + 0.3 * q.s.potong) : q.team === g.att ? TUNE.reach : g.pass ? TUNE.cut * (1 + 0.3 * q.s.potong) : 0.75) || (fast && g.touch.team === q.team && g.pass?.to !== q)) continue;
+    if (ball.y > 1.3 && d > 0.22 && menghampiri(ball, q, dt) && duel(g, q)) continue; // bola masih mendekat: dahi menunggu sampai benar-benar bertemu
+    if (g.voli === q && q.queue && ball.y > 1.15) continue; // menunggu bola turun ke ketinggian voli
     if (ball.y > 1.3 && !duel(g, q) && (ball.y > 1.65 || g.pass?.to !== q)) continue; // tidak ditempel: bola ditunggu turun ke dada
-    const first = d - (g.pass?.to === q ? 0.35 : 0) - (ball.y > 1.3 ? 0.25 * q.s.lompat + 0.1 * q.s.kuat : 0); // penerima yang dituju sudah siap: menang tipis kalau berebut
+    const first = d - (g.pass?.to === q ? 0.35 : 0) - (ball.y > 1.3 ? 0.25 * q.s.lompat + 0.1 * q.s.kuat : 0) - (q.ekstra > 0 ? 0.5 : 0); // penerima yang dituju sudah siap: menang tipis kalau berebut
     if (first < near) { who = q; near = first; }
   }
   if (!who) return;
@@ -1472,27 +1626,37 @@ function contest(g, dt, random) {
 // Menyundul hanya kalau berebut di udara, di depan gawang, atau tombol tendang sudah ditekan.
 const duel = (g, p) => goalDist(p.team, p) < 15 || p.queue?.type === 'kick' || nearFoe(g, p) < 2.5;
 
-// Sundulan: ke gawang kalau dekat, ke teman kalau ada, selain itu jauh ke depan.
+// Sundulan. Jenisnya dipilih sejak melompat supaya badan sudah bergerak sesuai arah bolanya.
+const menghampiri = (b, p, dt) => hypot(b.x + b.vx * dt - p.x - p.vx * dt, b.z + b.vz * dt - p.z - p.vz * dt) < hypot(b.x - p.x, b.z - p.z) && b.y + b.vy * dt > 1.3;
+const temanSundul = (g, p) => bestPass(g, p, { least: 3.5, most: 17 });
+function lompatSundul(g, p, random) {
+  const s = attackDir(p.team), { ball } = g, d = goalDist(p.team, p), k = g.players[p.team ? 0 : 11], dariTim = g.pass?.silang && g.pass.by.team === p.team, mau = manusia(g, p) && p.mau;
+  p.sundul = pilihSundul({ d, z: p.z, asal: dariTim ? sign(g.pass.by.z) : 0, kiperMaju: HALF_X - abs(k.x), searah: s * ball.vx > 3, arah: mau ? [s * mau[0], mau[1]] : null, teman: !!temanSundul(g, p), bertahan: goalDist(1 - p.team, p) < 30, mahir: p.s.sundul }, random);
+  const T = p.sundul === 'lirik' ? { x: s * HALF_X, z: dariTim ? -sign(g.pass.by.z) * 3 : 0 } : p.sundul === 'sodor' || p.sundul === 'lanjut' ? temanSundul(g, p)?.q : { x: s * HALF_X, z: 0 }, kanan = T && (T.x - p.x) * p.dz - (T.z - p.z) * p.dx < 0; // kepala menoleh ke sisi bola akan dikirim
+  act(p, SUNDUL[p.sundul].klip + (kanan ? 'R' : 'L')); p.jump = 0.6;
+}
 function head(g, p, random) {
   if (flagged(g, p)) return;
-  const s = attackDir(p.team), { ball } = g, d = goalDist(p.team, p);
-  if (!p.jump) act(p, 'header');
-  p.jump = 0.6;
-  g.att = p.team; g.flags = late(g, p);
-  if (d < 15) {
-    const w = atan2((random() * 2 - 1) * 3 - ball.z, s * HALF_X - ball.x) + (random() - 0.5) * 0.24 * (1 - 0.5 * p.s.sundul), v = 14 + 3 * random() + 2 * p.s.sundul;
-    launch(g, p, cos(w) * v, (random() - 0.35) * 4, sin(w) * v);
-    g.shotBy = p;
-    return g.events.push({ type: 'shot', by: p });
+  if (!(p.jump > 0) && p.move !== 'sundul') lompatSundul(g, p, random);
+  const s = attackDir(p.team), { ball } = g, bola = { ...ball }, k = g.players[p.team ? 0 : 11], dariTim = g.pass?.silang && g.pass.by.team === p.team, asal = dariTim ? sign(g.pass.by.z) : 0;
+  const lari = max(0, p.vx * s), laju = hypot(ball.vx, ball.vz), sulit = clamp(1.6 - nearFoe(g, p), 0, 1) * (1 - 0.4 * p.s.kuat), teman = p.sundul === 'sodor' || p.sundul === 'lanjut' ? temanSundul(g, p) : null;
+  let jenis = p.sundul || 'keras'; if ((jenis === 'sodor' || jenis === 'lanjut') && !teman) jenis = goalDist(p.team, p) < 16 ? 'keras' : 'sapu'; // temannya sudah tertutup
+  g.att = p.team; g.flags = late(g, p); p.queue = null; p.sundul = '';
+  g.events.push({ type: 'sundul', by: p, jenis });
+  if (SUNDUL[jenis].v) {
+    const mau = manusia(g, p) && p.mau, tepi = GOAL_HALF - 0.55, jauhKiper = -sign(k.z - 0.12 * p.z || 1);
+    const z = mau && abs(mau[1]) > 0.2 ? clamp(mau[1] * 3, -tepi, tepi) : jenis === 'lirik' ? -asal * tepi : jauhKiper * tepi * (0.4 + 0.55 * random());
+    const f = lintasSundul(bola, jenis, { s, x: s * HALF_X, z, tenaga: 1.8 * p.s.sundul + 0.8 * p.s.kuat + 0.6 * p.s.lompat + 0.35 * lari + (dariTim ? 1 : 0), laju, sulit, mahir: p.s.sundul }, () => bell(random));
+    launch(g, p, f.vx, f.vy, f.vz, 0, f.spin); g.shotBy = p;
+    return g.events.push({ type: 'shot', by: p, sundul: jenis });
   }
-  const own = goalDist(1 - p.team, p) < 30, best = own ? null : bestPass(g, p, { least: 4, most: 16 });
-  if (best) {
-    const w = atan2(best.q.z - ball.z, best.q.x - ball.x), v = 5 + best.gap * 0.45;
-    launch(g, p, cos(w) * v, 1, sin(w) * v);
-    g.pass = { to: best.q, by: p };
-    setMe(g, best.q);
-  } else launch(g, p, s * (9 + 4 * random()), 4, (random() - 0.5) * 9 + sign(ball.z) * 3);
-  p.queue = null;
+  if (teman) {
+    const a = aim(g, teman.q, ''), t = clamp(a.d / (jenis === 'lanjut' ? 13 : 10), 0.4, 1.3), off = 0.09 * a.d * (1 + sulit) * bell(random), f = solve(bola, { x: a.x, y: jenis === 'lanjut' ? 0.9 : BALL_R + 0.1, z: a.z + off }, t);
+    launch(g, p, f.vx, f.vy, f.vz);
+    g.pass = { to: teman.q, by: p, x: a.x, z: a.z }; p.cooldown = 0.5;
+    return setMe(g, teman.q);
+  }
+  launch(g, p, s * (10 + 3 * random() + 2 * p.s.kuat), 5.5 + 1.5 * p.s.sundul, (random() - 0.5) * 8 + sign(ball.z || random() - 0.5) * 4); // dibuang tinggi dan ke tepi
 }
 
 // ---- bola bergerak ----
@@ -1512,7 +1676,7 @@ function moveBall(g, dt) {
   const { ball, owner } = g;
   if (owner) {
     ball.vx = ball.vy = ball.vz = ball.curl = 0;
-    owner.held += dt;
+    owner.held += dt; santai(g, owner, dt);
     if (g.restart && !owner.hold) return; // bola mati tetap di titiknya
     ball.x += owner.vx * dt; ball.z += owner.vz * dt;
     // Bola ikut melaju bersama pemain, dan makin jauh di depan kaki saat berlari kencang; di tangan kalau dipegang.
@@ -1554,8 +1718,13 @@ function moveBall(g, dt) {
       Object.assign(ball, was, { vx: ball.vx * -0.2, vy: 0, vz: ball.vz * -0.2 }); // jaring dari luar
     }
   }
-  if (abs(ball.x) > OUT_X - BALL_R) { ball.x = sign(ball.x) * (OUT_X - BALL_R); ball.vx *= -0.45; }
-  if (abs(ball.z) > OUT_Z - BALL_R) { ball.z = sign(ball.z) * (OUT_Z - BALL_R); ball.vz *= -0.45; }
+  const v = hypot(ball.vx, ball.vz); if (dinding(ball, g.bebas) && g.bebas && v > 4) g.events.push({ type: 'pantul', x: ball.x, y: ball.y, z: ball.z, v });
+}
+// Pagar bambu di luar garis. Laga tanpa henti: pantulannya hidup dan bisa dipakai mengoper ke diri sendiri.
+function dinding(b, hidup) {
+  const k = hidup ? -0.68 : -0.45, X = OUT_X - BALL_R, Z = OUT_Z - BALL_R; let kena = false;
+  if (abs(b.x) > X) { b.x = sign(b.x) * X; b.vx *= k; kena = true; } if (abs(b.z) > Z) { b.z = sign(b.z) * Z; b.vz *= k; kena = true; }
+  if (kena) b.curl = 0; return kena;
 }
 
 function score(g, team) {
@@ -1597,7 +1766,7 @@ function celebrate(g, dt, random) {
 
 // ---- bola mati ----
 function checkOut(g) {
-  if (g.badai?.bola) return;
+  if (g.bebas || g.badai?.bola) return;
   if (g.foul && (abs(g.ball.z) > HALF_Z + BALL_R || abs(g.ball.x) > HALF_X + BALL_R)) { g.foul.t = 9; g.owner = null; return judge(g, 0); }
   const { ball } = g, last = g.owner || g.touch, foe = 1 - last.team;
   if (abs(ball.z) > HALF_Z + BALL_R) {
@@ -1687,7 +1856,7 @@ function runRestart(g, inputs, dt, random) {
 }
 const nearestMate = (g, p, role) => g.players.filter((q) => q.team === p.team && q !== p && !q.keeper && (!role || q.role === role)).sort((a, b) => apart(a, p) - apart(b, p))[0];
 
-function separate(a, b, dt) {
+export function separate(a, b, dt) {
   const x = b.x - a.x, z = b.z - a.z;
   if (x > 0.9 || x < -0.9 || z > 0.9 || z < -0.9) return;
   const d = hypot(x, z);
@@ -1714,7 +1883,7 @@ function rest(g, dt, random) {
   wasitJalan(g, dt);
   if (g.pause.type === 'full' || g.pause.t < 6) return;
   Object.assign(g, { pause: null, half: 2, clock: TUNE.half, sisi: -g.sisi }); arahkan(g); // bertukar gawang
-  for (const p of g.players) { p.stamina = min(1, p.stamina + TUNE.minum); p.energy = segar(p); p.tired = false; p.sakit *= 0.4; }
+  for (const p of g.players) { p.stamina = min(1, p.stamina + TUNE.minum); p.energy = segar(p); p.tired = false; p.sakit *= 0.4; p.darah = min(1, p.darah + 0.5); }
   kickoff(g, 1 - g.first);
 }
 
@@ -1727,12 +1896,13 @@ export function step(g, input, dt, random = Math.random, inputB = DIAM) {
   arahkan(g); const inputs = [input, inputB];
   if (g.goal) return celebrate(g, dt, random);
   if (g.pause) return rest(g, dt, random);
+  if (g.ricuh) return ricuhJalan(g, input, dt, random);
   if (ancang(g, dt, random, inputs[g.pamungkas?.team])) return;
   const awal = g.events.length;
   g.clock += dt;
   const end = TUNE.half * g.half; // babak berakhir saat bola tidak sedang mengancam gawang, paling lama 12 detik tambahan
   if (g.clock > end && !g.foul && !g.pamungkas && !g.badai && (g.restart ? g.restart.type !== 'penalty' : (!g.shotBy && abs(g.ball.x) < 30) || g.clock > end + 12)) return whistleOff(g);
-  if (g.foul) judge(g, dt);
+  if (g.foul) judge(g, dt, random);
   const { players, ball } = g;
   for (const K of g.kendali) if (K) { K.meT += dt; K.maju = max(0, K.maju - dt); }
   g.since += dt; g.minta = max(0, g.minta - dt);
@@ -1761,5 +1931,5 @@ export function step(g, input, dt, random = Math.random, inputB = DIAM) {
   if (!g.restart) contest(g, dt, random);
   moveBall(g, dt);
   if (!g.restart && !g.goal) checkOut(g);
-  const baru = g.events.slice(awal); isiKi(g, baru, dt); if (g.kunci) nilai(g, baru);
+  const baru = g.events.slice(awal); isiKi(g, baru, dt); if (g.kunci) { nilai(g, baru); memanggil(g, dt, random); g.simpan = min(1, g.simpan + dt / EKSTRA.isi); }
 }

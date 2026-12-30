@@ -2,11 +2,12 @@
 import { KAMPUNG, JURUS_KET, nilaiKampung, regu, PERAN, STATUS, pindahkan } from './tim.js';
 import { PAMUNGKAS } from './pamungkas.js';
 import { kartuPemain } from './kartu.js';
-import { lambang } from './lambang.js';
+import { lambang3d as lambang } from './lambang3d.js';
 import { KAMERA, URUTAN } from './kamera.js';
 import { SULIT } from './game.js';
 import { muatKarier, simpanKarier, karierBaru, pemainKarier, lawanBerikut, klasemen, peringkat, targetLaga, teksTarget, targetMusim, sebutanPercaya, tawaran, incaran, dicoret, musimBaru, kabarBursa, bisaLatih, latih, MUSIM, LEPAS } from './karier.js';
 import { createLobi, rapikanId, sahId } from './versus.js';
+import { mendatar } from './sentuh.js';
 import { kameraTersimpan, simpanKamera, jarakTersimpan, simpanJarak } from './menu.js';
 
 const SIMPAN = 'tarkam-pilih', TERAKHIR = 'tarkam-lawan', BARIS = { SERANG: 'Serang', TENGAH: 'Tengah', TAHAN: 'Tahan' }, LANGKAH = ['Beranda', 'Tim', 'Regu', 'Laga'];
@@ -22,13 +23,17 @@ export function dariAlamat(cari = location.search) {
   return KAMPUNG[a] && KAMPUNG[b] && a !== b ? { ...BAKU, tim: [a, b], legenda: n > 1 && n <= 11 ? n : 0 } : null;
 }
 
-export function pilihTim(root, aset, suara) {
+// Tautan undangan: ?undang=ID membuka layar versus dengan ID pengirimnya sudah terisi.
+export const tautan = (id) => `${location.origin}${location.pathname}?undang=${id}`;
+const dariTautan = () => { const id = rapikanId(new URLSearchParams(location.search).get('undang') || ''); if (location.search.includes('undang=')) history.replaceState(null, '', location.pathname); return sahId(id) ? id : ''; };
+
+export function pilihTim(root, aset, suara, sentuh) {
   let simpan = {}; try { simpan = JSON.parse(localStorage.getItem(SIMPAN)) || {}; } catch { /* penyimpanan dimatikan atau rusak: mulai dari awal */ }
   const isi = root.querySelector('#isi'), judul = root.querySelector('h1'), kembali = root.querySelector('#kembali'), lanjut = root.querySelector('#lanjut'), langkah = root.querySelector('ol');
   const p = { kita: KAMPUNG[simpan.kita] ? simpan.kita : 0, legenda: simpan.legenda > 1 && simpan.legenda <= 11 ? simpan.legenda : 0, babak: BABAK[simpan.babak] ? simpan.babak : BAKU.babak, sulit: SULIT[simpan.sulit] ? simpan.sulit : BAKU.sulit }, diam = matchMedia('(prefers-reduced-motion: reduce)');
   const pernah = !!KAMPUNG[simpan.lawan] && simpan.lawan !== p.kita; p.lawan = pernah ? simpan.lawan : (p.kita + 1) % KAMPUNG.length;
   let tahap = 0, karier = muatKarier(), lanjutan = false, tujuan = 0, usul = 0; // usul: nomor pemain yang diusulkan ke pengurus (0 = terserah mereka); lanjutan: meneruskan karier yang tersimpan, bukan membuat yang baru; tujuan: kampung yang dipilih untuk musim depan
-  let online = false, lobi = null, menunggu = false; // online: layar versus sedang terbuka; menunggu: undangan Anda belum dijawab
+  const pengundang = dariTautan(); let online = !!pengundang, lobi = null, menunggu = false; // online: layar versus sedang terbuka; menunggu: undangan Anda belum dijawab
   langkah.replaceChildren(...LANGKAH.map((t) => buat('li', { textContent: t })));
 
   return new Promise((selesai) => {
@@ -37,12 +42,12 @@ export function pilihTim(root, aset, suara) {
     // ---- Versus ----
     const deretKampung = (nama, kini, ubah, larang = -1) => buat('fieldset', { className: 'deret' }, buat('legend', { textContent: nama }), ...KAMPUNG.map((T, k) => {
       const r = buat('input', { type: 'radio', name: nama, value: k, checked: k === kini, disabled: k === larang }), l = buat('label', { title: T.desa }, r, buat('span', { className: 'tersembunyi', textContent: T.desa })); r.addEventListener('change', () => { ubah(k); suara?.klik(); });
-      l.insertAdjacentHTML('beforeend', lambang(k, { polos: true }).replace('role="img"', 'aria-hidden="true"')); return l;
+      l.insertAdjacentHTML('beforeend', lambang(k).replace('role="img"', 'aria-hidden="true"')); return l;
     }));
-    const terangkan = (el, k) => { warnai(el, k).innerHTML = `${lambang(k)}<div><h2>${KAMPUNG[k].desa}</h2><p>Jurus: <b>${PAMUNGKAS[KAMPUNG[k].jurus].nama}</b></p></div>`; return el; };
+    const terangkan = (el, k) => { warnai(el, k).innerHTML = `${lambang(k)}<div><h2>${KAMPUNG[k].desa}</h2><p><b>${PAMUNGKAS[KAMPUNG[k].jurus].nama}</b> dan <b>${PAMUNGKAS[KAMPUNG[k].jurus2].nama}</b></p></div>`; return el; };
     const SEBAB = { tolak: 'Undanganmu ditolak.', sibuk: 'Pemain itu sedang bertanding.', beda: 'Versi game kalian berbeda. Keduanya perlu memuat ulang halaman.', tiada: 'ID itu tidak sedang online. Minta temanmu membuka game ini dulu.', gagal: 'Tidak bisa tersambung. Periksa internet kalian, lalu coba lagi.', lama: 'Undangan tidak dijawab.', batal: 'Undangan dibatalkan.' };
-    const mulaiVersus = (laga) => { lobi.sibuk = true; try { localStorage.setItem(TERAKHIR, laga.versus.lawan); } catch { /* tidak apa-apa: ID lawan tidak diingat */ } pindahkan(); suara?.pilih(); root.querySelector('#undangan')?.close(); root.close(); selesai({ ...BAKU, ...laga }); };
-    const kabarId = () => { const el = root.querySelector('#idku'); if (el) el.textContent = lobi.id; root.querySelectorAll('[data-id]').forEach((e) => { e.textContent = lobi.id; }); if (online && !menunggu) kabarLobi(lobi.siap ? '' : 'Menghubungkan ke lobi...'); };
+    const mulaiVersus = (laga) => { lobi.sibuk = true; try { localStorage.setItem(TERAKHIR, laga.versus.lawan); } catch { /* tidak apa-apa: ID lawan tidak diingat */ } pindahkan(); suara?.pilih(); root.querySelector('#undangan')?.close(); mendatar(); root.close(); selesai({ ...BAKU, ...laga }); };
+    const kabarId = () => { const el = root.querySelector('#idku'); if (el) el.textContent = lobi.id; root.querySelectorAll('[data-id]').forEach((e) => { e.textContent = lobi.id; }); if (online && !menunggu) kabarLobi(!lobi.siap ? 'Menghubungkan ke lobi...' : pengundang ? `${pengundang} menunggumu. Pilih kampung, lalu tekan Undang.` : ''); };
     const kabarLobi = (t) => { const el = root.querySelector('#kabarlobi'); if (el) el.textContent = t; };
     // Undangan masuk: muncul di atas layar mana pun selama belum bertanding.
     function ditantang({ id, k, babak }, putus) {
@@ -55,13 +60,15 @@ export function pilihTim(root, aset, suara) {
       });
     }
     function arena() {
-      let lawan = ''; try { lawan = rapikanId(localStorage.getItem(TERAKHIR) || ''); } catch { /* sama seperti di atas */ }
+      let lawan = pengundang; if (!lawan) try { lawan = rapikanId(localStorage.getItem(TERAKHIR) || ''); } catch { /* sama seperti di atas */ }
       const rupa = terangkan(buat('div', { className: 'kampungku' }), p.kita), isian = buat('input', { id: 'idlawan', type: 'text', value: lawan, placeholder: 'ABC234', autocomplete: 'off', spellcheck: false, maxLength: 12 }), salin = buat('button', { type: 'button', textContent: 'Salin ID' });
       isian.setAttribute('autocapitalize', 'characters'); isian.addEventListener('input', () => { isian.value = rapikanId(isian.value); });
       salin.addEventListener('click', async () => { try { await navigator.clipboard.writeText(lobi.id); salin.textContent = 'Tersalin'; } catch { getSelection().selectAllChildren(root.querySelector('#idku')); salin.textContent = 'Tekan salin di papan ketik'; } setTimeout(() => { salin.textContent = 'Salin ID'; }, 1800); });
+      const kirim = buat('button', { type: 'button', textContent: 'Bagikan tautan' }); // HP: lembar bagikan bawaan (WhatsApp dan lainnya); komputer: disalin
+      kirim.addEventListener('click', async () => { const url = tautan(lobi.id); suara?.klik(); try { if (sentuh?.aktif && navigator.share) await navigator.share({ title: 'The Liga Bakuhantam', text: 'Kutantang kau tanding antarkampung!', url }); else { await navigator.clipboard.writeText(url); kirim.textContent = 'Tautan tersalin'; setTimeout(() => { kirim.textContent = 'Bagikan tautan'; }, 1800); } } catch (e) { if (e.name !== 'AbortError') kabarLobi(url); } });
       return buat('div', { className: 'arena' },
-        buat('section', {}, buat('h2', { textContent: 'ID-mu' }), buat('output', { id: 'idku', textContent: lobi.id }), salin, buat('p', { textContent: 'Kirim ID ini ke temanmu. Selama halaman ini terbuka, undangannya langsung muncul di sini.' })),
-        buat('section', {}, buat('h2', {}, buat('label', { htmlFor: 'idlawan', textContent: 'ID lawan' })), isian, buat('p', { id: 'kabarlobi', role: 'status', textContent: lobi.siap ? '' : 'Menghubungkan ke lobi...' })),
+        buat('section', {}, buat('h2', { textContent: 'ID-mu' }), buat('output', { id: 'idku', textContent: lobi.id }), buat('div', { className: 'bagikan' }, kirim, salin), buat('p', { textContent: 'Temanmu tinggal membuka tautannya, lalu menekan Undang. Biarkan halaman ini terbuka: undangannya muncul di sini.' })),
+        buat('section', {}, buat('h2', {}, buat('label', { htmlFor: 'idlawan', textContent: 'ID lawan' })), isian, buat('p', { id: 'kabarlobi', role: 'status', textContent: !lobi.siap ? 'Menghubungkan ke lobi...' : lawan && lawan === pengundang ? `${lawan} menunggumu. Pilih kampung, lalu tekan Undang.` : '' })),
         buat('section', {}, buat('h2', { textContent: 'Kampungmu' }), rupa, deretKampung('Kampungmu', p.kita, (k) => { p.kita = k; if (p.lawan === k) p.lawan = (k + 1) % KAMPUNG.length; terangkan(rupa, k); })),
         buat('section', {}, buat('h2', { textContent: 'Aturan laga' }), baris('Lama babak', BABAK, p.babak, (v) => { p.babak = Number(v); }), buat('p', { textContent: 'Lawan memilih kampungnya sendiri saat menerima undangan.' })));
     }
@@ -76,7 +83,7 @@ export function pilihTim(root, aset, suara) {
       lanjutan = online = false; pindahkan(); if (!karier) p.legenda = 0;
       const bintang = karier ? pemainKarier(karier) : regu(p.kita)[KAMPUNG[p.kita].bintang[0] - 1], asal = karier ? karier.k : p.kita;
       const ubin = (kelas, nama, ket, gambar, pilih) => { const b = buat('button', { type: 'button', className: `ubin ${kelas}` }); b.innerHTML = `<span class="gambar">${gambar}</span><b>${nama}</b><span>${ket}</span>`; b.addEventListener('click', pilih); return b; };
-      const duel = lambang(p.kita, { polos: true }) + lambang(p.lawan, { polos: true });
+      const duel = lambang(p.kita, { hidup: true }) + lambang(p.lawan, { hidup: true });
       const semua = [
         warnai(ubin('besar', 'Laga cepat', 'Kendalikan satu tim penuh, 11 lawan 11', duel, () => { p.legenda = 0; maju(); }), p.kita),
         warnai(ubin('legenda', karier ? 'Lanjutkan karier' : 'Karier legenda', karier ? `Musim ${karier.musim}, ${karier.hasil.length ? `peringkat ${peringkat(karier)} setelah ${karier.hasil.length} laga` : 'laga pertama'}${karier.poin ? ` · ${karier.poin} poin latihan` : ''}` : 'Satu pemain, status naik dari laga ke laga', `<strong>${bintang.nilai}</strong><em>${bintang.nama}<small>${PERAN[bintang.posisi]} · ${KAMPUNG[asal].desa}</small></em>`, () => { if (karier) return teruskan(); p.legenda = KAMPUNG[p.kita].bintang[0]; maju(); }), asal),
@@ -94,20 +101,20 @@ export function pilihTim(root, aset, suara) {
     const koma = (v) => v.toFixed(1).replace('.', ',');
     function latihan() {
       const kiri = buat('div', { className: 'karier' }), kanan = buat('div', { className: 'karier' }); let yakin = false; tujuan = dicoret(karier) ? tawaran(karier)[0] : karier.k; usul = 0;
-      const berita = (c) => `<h2>Bursa antarmusim</h2><ul class="bursa">${kabarBursa(c).map((b) => { const orang = (q, k) => `<span>${lambang(k, { polos: true }).replace('role="img"', 'aria-hidden="true"')}<b>${q.nama}</b> ${q.nilai}<small>ke ${KAMPUNG[k].singkat}</small></span>`; return `<li class="${b.kita ? 'kita' : ''}">${orang(b.masuk, b.ke)}<i>${PERAN[b.masuk.posisi]}</i>${orang(b.keluar, b.dari)}</li>`; }).join('')}</ul>`; // siapa bertukar kampung selama jeda musim, sebelum pekan pertama dimainkan
+      const berita = (c) => `<h2>Bursa antarmusim</h2><ul class="bursa">${kabarBursa(c).map((b) => { const orang = (q, k) => `<span>${lambang(k).replace('role="img"', 'aria-hidden="true"')}<b>${q.nama}</b> ${q.nilai}<small>ke ${KAMPUNG[k].singkat}</small></span>`; return `<li class="${b.kita ? 'kita' : ''}">${orang(b.masuk, b.ke)}<i>${PERAN[b.masuk.posisi]}</i>${orang(b.keluar, b.dari)}</li>`; }).join('')}</ul>`; // siapa bertukar kampung selama jeda musim, sebelum pekan pertama dimainkan
       function segar(fokus) {
         const c = karier, q = pemainKarier(c), usai = c.hasil.length === MUSIM, tempat = peringkat(c), minta = targetMusim(c), nama = (k) => KAMPUNG[k].desa;
-        const baris = klasemen(c).map((t, i) => `<tr class="${t.k === c.k ? 'kita' : ''}"><td>${i + 1}</td><th scope="row">${lambang(t.k, { polos: true }).replace('role="img"', 'aria-hidden="true"')}${nama(t.k)}</th><td>${t.main}</td><td>${t.menang}</td><td>${t.seri}</td><td>${t.kalah}</td><td>${t.masuk}-${t.kemasukan}</td><td><b>${t.poin}</b></td></tr>`).join('');
+        const baris = klasemen(c).map((t, i) => `<tr class="${t.k === c.k ? 'kita' : ''}"><td>${i + 1}</td><th scope="row">${lambang(t.k).replace('role="img"', 'aria-hidden="true"')}${nama(t.k)}</th><td>${t.main}</td><td>${t.menang}</td><td>${t.seri}</td><td>${t.kalah}</td><td>${t.masuk}-${t.kemasukan}</td><td><b>${t.poin}</b></td></tr>`).join('');
         kiri.innerHTML = `<h2>Musim ${c.musim}${!usai ? `, pekan ${c.hasil.length + 1} dari ${MUSIM}` : tempat === 1 ? ': juara Piala Kades!' : ` selesai di peringkat ${tempat}`}</h2>
           ${!c.hasil.length && c.bursa.length ? berita(c) : ''}<table class="klasemen"><thead><tr><th></th><th scope="col">Kampung</th><th scope="col">Main</th><th scope="col">M</th><th scope="col">S</th><th scope="col">K</th><th scope="col">Gol</th><th scope="col">Poin</th></tr></thead><tbody>${baris}</tbody></table>
-          ${c.hasil.length ? `<ol class="musim">${c.hasil.map(([k, a, b, gol, nilai]) => `<li class="${a > b ? 'menang' : a < b ? 'kalah' : ''}" title="${nama(k)}">${lambang(k, { polos: true })}<b>${a}-${b}</b><small>${koma(nilai)}${gol ? ` · ${gol} gol` : ''}</small></li>`).join('')}</ol>` : ''}`;
+          ${c.hasil.length ? `<ol class="musim">${c.hasil.map(([k, a, b, gol, nilai]) => `<li class="${a > b ? 'menang' : a < b ? 'kalah' : ''}" title="${nama(k)}">${lambang(k)}<b>${a}-${b}</b><small>${koma(nilai)}${gol ? ` · ${gol} gol` : ''}</small></li>`).join('')}</ol>` : ''}`;
         const kabar = buat('section', { className: 'pelatih' }), percaya = `<label>Kepercayaan pelatih: <b>${sebutanPercaya(c.percaya)}</b><meter min="0" max="100" low="${LEPAS}" high="50" optimum="100" value="${c.percaya}"></meter></label>`;
         if (!usai) kabar.innerHTML = `<h2>Kata pelatih</h2><p>Laga berikutnya lawan ${nama(p.lawan)}: <b>${teksTarget(targetLaga(c, p.babak, p.lawan))}</b>.</p><p>Target semusim: ${minta === 1 ? 'juara Piala Kades' : `peringkat ${minta} atau lebih baik`}.</p>${percaya}`;
         else {
           const minat = tawaran(c), pilihan = [...(dicoret(c) ? [] : [c.k]), ...minat];
           kabar.innerHTML = `<h2>${dicoret(c) ? 'Pelatih mencoretmu' : minat.length ? 'Tawaran kampung lain' : 'Musim depan'}</h2><p>${tempat <= minta ? 'Target musim tercapai' : `Target musim (peringkat ${minta}) meleset`}. ${dicoret(c) ? 'Pilih kampung yang mau menampungmu.' : minat.length ? 'Nama, wajah, dan statusmu ikut pindah. Jurusnya mengikuti kampung baru.' : 'Belum ada kampung yang tertarik. Naikkan nilai rapormu.'}</p>${percaya}`;
           if (minat.length) kabar.append(buat('fieldset', { className: 'pinangan' }, buat('legend', { className: 'tersembunyi', textContent: 'Kampung musim depan' }), ...pilihan.map((k) => {
-            const r = buat('input', { type: 'radio', name: 'pinangan', value: k, checked: k === tujuan }), l = buat('label', {}, r); l.insertAdjacentHTML('beforeend', `<span>${lambang(k, { polos: true }).replace('role="img"', 'aria-hidden="true"')}<b>${k === c.k ? 'Bertahan' : nama(k)}</b><small>${PAMUNGKAS[KAMPUNG[k].jurus].nama}</small></span>`);
+            const r = buat('input', { type: 'radio', name: 'pinangan', value: k, checked: k === tujuan }), l = buat('label', {}, r); l.insertAdjacentHTML('beforeend', `<span>${lambang(k).replace('role="img"', 'aria-hidden="true"')}<b>${k === c.k ? 'Bertahan' : nama(k)}</b><small>${PAMUNGKAS[KAMPUNG[k].jurus].nama}</small></span>`);
             r.addEventListener('change', () => { tujuan = k; usul = 0; suara?.klik(); tombolLanjut(); const f = kabar.querySelector('.usulan'); if (f) { f.hidden = k !== c.k; f.querySelector('input').checked = true; } }); return l;
           })));
           const incar = incaran(c), kotak = (n, isi) => { const r = buat('input', { type: 'radio', name: 'usulan', value: n, checked: n === usul }), l = buat('label', {}, r); l.insertAdjacentHTML('beforeend', `<span>${isi}</span>`); r.addEventListener('change', () => { usul = n; suara?.klik(); }); return l; };
@@ -140,13 +147,13 @@ export function pilihTim(root, aset, suara) {
         const profil = buat('div', { className: 'profil' }), deret = buat('fieldset', { className: 'deret' }, buat('legend', { textContent: s === 'kita' ? 'Kampungmu' : 'Lawan' }));
         const segar = (arah = 0) => {
           const k = p[s], T = KAMPUNG[k], [ket, jenis] = JURUS_KET[T.jurus], n = bintangKampung(k); warnai(sisi[s], k);
-          profil.innerHTML = `<div class="panji">${lambang(k)}</div><h2>${T.desa}</h2><p>${T.julukan}</p><div class="bintang" role="img" aria-label="${String(n).replace('.', ',')} dari 5 bintang" style="--n:${n}"></div>
-            <div class="khas">${kaos(k)}<div class="jurus ${jenis}"><small>Jurus ${jenis === 'serang' ? 'menyerang' : 'bertahan'} · formasi ${T.formasi}</small><b>${PAMUNGKAS[T.jurus].nama}</b>${ket}</div></div>`;
+          profil.innerHTML = `<div class="panji">${lambang(k, { hidup: true })}</div><h2>${T.desa}</h2><p>${T.julukan}</p><div class="bintang" role="img" aria-label="${String(n).replace('.', ',')} dari 5 bintang" style="--n:${n}"></div>
+            <div class="khas">${kaos(k)}<div class="jurus ${jenis}"><small>Jurus ${jenis === 'serang' ? 'menyerang' : 'bertahan'} · formasi ${T.formasi}</small><b>${PAMUNGKAS[T.jurus].nama}</b><span>${ket}</span><small>Jurus kedua</small><b>${PAMUNGKAS[T.jurus2].nama}</b><span>${JURUS_KET[T.jurus2][0]}</span></div></div>`;
           if (arah && !diam.matches) profil.querySelector('.panji').animate([{ transform: `translateX(${arah * 46}px) scale(.86)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
         };
         const ganti = (k, arah) => { p[s] = k; if (s === 'kita') p.legenda &&= KAMPUNG[k].bintang[0]; segar(arah); bandingkan(); suara?.klik(); };
         const geser = (n) => { let k = p[s]; do k = (k + n + KAMPUNG.length) % KAMPUNG.length; while (k === p[s === 'kita' ? 'lawan' : 'kita']); ganti(k, n); };
-        KAMPUNG.forEach((T, k) => { const r = buat('input', { type: 'radio', name: s, value: k }), l = buat('label', { title: T.desa }, r, buat('span', { className: 'tersembunyi', textContent: T.desa })); r.addEventListener('change', () => ganti(k, Math.sign(k - p[s]))); l.insertAdjacentHTML('beforeend', lambang(k, { polos: true }).replace('role="img"', 'aria-hidden="true"')); deret.append(l); });
+        KAMPUNG.forEach((T, k) => { const r = buat('input', { type: 'radio', name: s, value: k }), l = buat('label', { title: T.desa }, r, buat('span', { className: 'tersembunyi', textContent: T.desa })); r.addEventListener('change', () => ganti(k, Math.sign(k - p[s]))); l.insertAdjacentHTML('beforeend', lambang(k).replace('role="img"', 'aria-hidden="true"')); deret.append(l); });
         const panah = (n, tanda, nama) => { const b = buat('button', { type: 'button', className: `panah ${n < 0 ? 'kiri' : 'kanan'}`, ariaLabel: nama, textContent: tanda }); b.addEventListener('click', () => geser(n)); return b; };
         sisi[s] = buat('section', { className: `sisi ${s}` }, buat('p', { className: 'peran', textContent: s === 'kita' ? 'Kandang' : 'Tandang' }), panah(-1, '‹', 'Kampung sebelumnya'), profil, panah(1, '›', 'Kampung berikutnya'), deret); segar();
       }
@@ -171,19 +178,20 @@ export function pilihTim(root, aset, suara) {
     const baris = (nama, opsi, kini, ubah) => buat('fieldset', { className: 'atur' }, buat('legend', { textContent: nama }), ...Object.entries(opsi).map(([v, t]) => { const r = buat('input', { type: 'radio', name: nama, value: v, checked: String(kini) === v }); r.addEventListener('change', () => { ubah(v); suara?.klik(); }); return buat('label', {}, r, buat('span', { textContent: t })); }));
     function laga() {
       const siap = warnai(buat('div', { className: 'siap' }), p.kita), [a, b] = [p.kita, p.lawan], bintang = p.legenda && (lanjutan ? pemainKarier(karier) : regu(a)[p.legenda - 1]); siap.style.setProperty('--l', KAMPUNG[b].warna[0]);
-      siap.innerHTML = `<div>${lambang(a)}</div><b class="vs">VS</b><div>${lambang(b)}</div><p>${bintang ? `${bintang.num} ${bintang.nama}, laga ${lanjutan ? karier.main + 1 : 1}` : 'Laga cepat'}</p>${bintang ? '<p class="pesan"></p>' : ''}`;
+      siap.innerHTML = `<div>${lambang(a, { hidup: true })}</div><b class="vs">VS</b><div>${lambang(b, { hidup: true })}</div><p>${bintang ? `${bintang.num} ${bintang.nama}, laga ${lanjutan ? karier.main + 1 : 1}` : 'Laga cepat'}</p>${bintang ? '<p class="pesan"></p>' : ''}`;
       const pesan = () => { if (bintang) siap.querySelector('.pesan').textContent = `Target pelatih: ${teksTarget(targetLaga(calon(), p.babak, b)).toLowerCase()}`; }; pesan(); // hitungannya mengikuti lama babak
       const jarak = { 0.7: 'Dekat', 1: 'Sedang', 1.3: 'Jauh' }, dekat = Object.keys(jarak).sort((x, y) => Math.abs(x - jarakTersimpan()) - Math.abs(y - jarakTersimpan()))[0];
       return buat('div', { className: 'laga' }, siap, buat('div', { className: 'aturan' },
         baris('Lama babak', BABAK, p.babak, (v) => { p.babak = Number(v); pesan(); }),
         baris('Kesulitan', Object.fromEntries(Object.entries(SULIT).map(([k, t]) => [k, t.nama])), p.sulit, (v) => { p.sulit = v; }),
         p.legenda ? baris('Kamera legenda', Object.fromEntries(URUTAN.map((k) => [k, KAMERA[k].nama])), kameraTersimpan(), simpanKamera) : baris('Jarak kamera', jarak, dekat, (v) => simpanJarak(Number(v))),
+        ...(sentuh?.aktif ? [(() => { const b = buat('button', { type: 'button', textContent: 'Atur tombol' }), f = buat('fieldset', { className: 'atur' }, buat('legend', { textContent: 'Kontrol sentuh' }), b); b.addEventListener('click', () => sentuh.mengatur()); return f; })()] : []),
         ...(suara ? [baris('Suara', { ya: 'Nyala', tidak: 'Mati' }, suara.senyap ? 'tidak' : 'ya', (v) => suara.atur({ senyap: v === 'tidak' })), baris('Komentator', { ya: 'Bersuara', tidak: 'Teks saja' }, suara.bicara ? 'ya' : 'tidak', (v) => suara.atur({ bicara: v === 'ya' }))] : [])));
     }
 
     function tampil() {
       [...langkah.children].forEach((l, i) => { if (i === tahap) l.setAttribute('aria-current', 'step'); else l.removeAttribute('aria-current'); });
-      langkah.hidden = online; judul.textContent = online ? 'Versus' : ['Tarkam', 'Pilih tim', lanjutan ? 'Kariermu' : p.legenda ? 'Pilih pemainmu' : 'Lihat regumu', 'Siap tanding'][tahap]; root.dataset.tahap = tahap;
+      langkah.hidden = online; judul.textContent = online ? 'Versus' : ['The Liga Bakuhantam', 'Pilih tim', lanjutan ? 'Kariermu' : p.legenda ? 'Pilih pemainmu' : 'Lihat regumu', 'Siap tanding'][tahap]; root.dataset.tahap = tahap;
       kembali.hidden = lanjut.hidden = !tahap; tombolLanjut();
       const el = [beranda, online ? arena : tim, lanjutan ? latihan : skuad, laga][tahap](); isi.replaceChildren(el); isi.scrollTop = 0;
       if (!diam.matches) el.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
@@ -193,7 +201,7 @@ export function pilihTim(root, aset, suara) {
       try { localStorage.setItem(SIMPAN, JSON.stringify({ kita: p.kita, lawan: p.lawan, legenda: p.legenda, babak: p.babak, sulit: p.sulit })); } catch { /* tidak apa-apa: pilihan berlaku untuk laga ini saja */ }
       if (p.legenda) { karier = calon(); simpanKarier(karier); }
       lobi.sibuk = true;
-      suara?.pilih(); root.close(); selesai({ tim: [p.kita, p.lawan], legenda: p.legenda, babak: p.babak, sulit: p.sulit, karier: p.legenda ? karier : null, naik: p.legenda ? karier.naik : null });
+      mendatar(); suara?.pilih(); root.close(); selesai({ tim: [p.kita, p.lawan], legenda: p.legenda, babak: p.babak, sulit: p.sulit, karier: p.legenda ? karier : null, naik: p.legenda ? karier.naik : null });
     }
     // Karier yang akan dimainkan: yang tersimpan, atau yang baru dengan benih undian laga kampung lain.
     const benih = Math.floor(Math.random() * 1e6), calon = () => (lanjutan ? karier : karierBaru(p.kita, p.legenda, benih));
@@ -207,7 +215,7 @@ export function pilihTim(root, aset, suara) {
     root.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); if (tahap) maju(); }); kembali.addEventListener('click', mundur);
     root.addEventListener('cancel', (e) => { e.preventDefault(); mundur(); }); // Esc = kembali selangkah
     lobi = createLobi({ saatStatus: kabarId, saatUndangan: ditantang, saatMain: mulaiVersus, babakSah: (v) => Object.hasOwn(BABAK, v) });
-    root.showModal(); tampil();
+    if (pengundang) tahap = 1; root.showModal(); tampil();
     aset?.catch(() => root.close()); // aset gagal dimuat: pesan galat di bawahnya harus terlihat
   });
 }

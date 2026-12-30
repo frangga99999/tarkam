@@ -84,7 +84,7 @@ test('menggiring: kaki mengenai bola, telapak tidak meluncur, tidak tersentak', 
 // Semua aksi dari aturan main: diam, berlari, dan saling memotong, dengan kejutan pukulan dan rasa sakit. Badan tidak boleh rusak (NaN) atau menembus tanah.
 test('lama klip sama dengan aturan mainnya', () => { for (const [n, j] of Object.entries(JURUS)) if (clips[n]) assert.ok(Math.abs(clips[n].time - j.time) < 0.02, `${n}: klip ${clips[n].time}, aturan ${j.time}`); });
 test('setiap jurus dan reaksi bisa dimulai kapan saja', () => {
-  const aksi = ['jab', 'punch', 'hook', 'upper', 'lunge', 'flykick', 'samping', 'dropkick', 'guntingudara', 'lututterbang', 'putarudara', 'salto', 'stomp', 'gpunch', 'flinch', 'stagger', 'fall', 'blown', 'terpelanting', 'terjungkal', 'kaku', 'tersungkur', 'terpuntir', 'terduduk', 'terguling', 'curl', 'curlp', 'trip', 'trap', 'thigh', 'chest', '', 'block', 'header', 'pass'];
+  const aksi = ['jab', 'punch', 'hook', 'upper', 'lunge', 'flykick', 'samping', 'dropkick', 'guntingudara', 'lututterbang', 'putarudara', 'salto', 'stomp', 'gpunch', 'flinch', 'stagger', 'fall', 'blown', 'terpelanting', 'terjungkal', 'kaku', 'tersungkur', 'terpuntir', 'terduduk', 'terguling', 'curl', 'curlp', 'trip', 'trap', 'thigh', 'chest', '', 'block', 'header', 'pass', 'dadaloncatL', 'kuraloncatR', 'gesekL', 'jepitR', 'atur', 'arah', 'marah', 'takut', 'kpantul', 'ktunjuk', 'wkartu', 'ptapi', 'phapi'];
   for (const v of [0, 5]) {
     const o = orang(); let n = 0, low = 9;
     for (const [k, name] of aksi.entries()) for (const lama of [0.12, 0.9]) {

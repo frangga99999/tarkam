@@ -30,6 +30,7 @@ test('masukan tamu diputar, tekanan tombol tidak hilang atau berulang, dan yang 
   const M = createMasukan(); M.terima(kirimMasukan({ x: 1, z: -1, sprint: true, kick: 0.6 }, null)); M.terima(kirimMasukan({ x: 1, z: 0, sprint: true }, null));
   assert.deepEqual(M.baca(), { x: -1, z: 0, sprint: true, kick: 0.6 }); assert.deepEqual(M.baca(), { x: -1, z: 0, sprint: true });
   M.terima({ x: 1e9, z: 'a', sprint: 1, kick: 99, pass: 'x', __proto__: { slam: true }, hold: { type: 'constructor', power: 3 }, jurus: -5 }); assert.deepEqual(M.baca(), { x: 1, z: 0, sprint: false, kick: 1, pass: 0.01, slam: true, jurus: 0.01 }); M.terima(null); M.terima('x');
+  const T = createMasukan(); T.terima(kirimMasukan({ x: 0, z: 0, tuju: [0.6, -9], titik: { x: 3, z: 4 }, pass: true }, null)); assert.deepEqual(T.baca().tuju, [-0.6, 1]); // bidikan mouse dicerminkan dan dibatasi
   assert.equal(kirimMasukan({ x: 0, z: 0, jurus: true }, { t: 0.61, lepas: false }).jurus, 0.61);
 });
 

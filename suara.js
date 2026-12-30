@@ -1,6 +1,6 @@
 // Suara pertandingan. Semua contoh suara disintesis oleh blender/suara.py; komentator memakai suara Indonesia bawaan browser atau sistem (speechSynthesis).
 // Hanya mendengar: membaca kejadian dan letak bola dari game.js, tidak pernah mengubah permainan.
-import { HALF_X, HALF_Z, GOAL_HALF, KAKI } from './game.js';
+import { HALF_X, HALF_Z, GOAL_HALF, KAKI, LARI } from './game.js';
 const { hypot, abs, min, max, exp, random, sign } = Math, clamp = (v, lo, hi) => max(lo, min(hi, v)), SIMPAN = 'tarkam-suara';
 const satu = (a) => a[Math.floor(random() * a.length)];
 
@@ -20,7 +20,7 @@ export function createSuara() {
   const isi = { senyap: false, warga: 0.8, lapangan: 0.9, komentar: 0.9 }; try { const s = JSON.parse(localStorage.getItem(SIMPAN)); for (const k in isi) if (typeof s?.[k] === typeof isi[k]) isi[k] = s[k]; } catch { /* penyimpanan dimatikan atau rusak: pakai baku */ }
   const dir = `${import.meta.env?.BASE_URL ?? '/'}suara/`, berkas = Promise.all([fetch(`${dir}suara.mp3`).then((r) => { if (!r.ok) throw new Error(`suara: ${r.status}`); return r.arrayBuffer(); }), fetch(`${dir}suara.json`).then((r) => r.json())]);
   berkas.catch((e) => console.warn('Suara tidak termuat, permainan tetap jalan.', e));
-  let ctx = null, buf = null, letak = {}, utama, warga, saring, lapangan, sela, antre = [], gumam = null, yel = null, angin = null, diam = false, suaraId = null, berbicara = 0, analis = null, volumeYel = 0;
+  let ctx = null, buf = null, letak = {}, utama, warga, saring, lapangan, sela, antre = [], gumam = null, yel = null, angin = null, dangdut = null, petok = 0, diam = false, suaraId = null, berbicara = 0, analis = null, volumeYel = 0;
 
   // Browser baru mengizinkan suara sesudah klik atau tombol pertama.
   function buka() {
@@ -29,7 +29,7 @@ export function createSuara() {
     utama = ctx.createGain(); warga = ctx.createGain(); lapangan = ctx.createGain(); sela = ctx.createGain(); saring = ctx.createBiquadFilter(); saring.type = 'lowpass'; saring.frequency.value = 2600;
     saring.connect(sela).connect(warga).connect(utama); lapangan.connect(utama); utama.connect(batas).connect(ctx.destination); if (import.meta.env?.DEV) { analis = ctx.createAnalyser(); batas.connect(analis); }
     pasang();
-    berkas.then(([data, daftar]) => ctx.decodeAudioData(data).then((b) => { buf = b; letak = daftar; gumam = ulang('gumam', saring); yel = ulang('yel', saring); angin = ulang('angin', lapangan); for (const f of antre) f(); antre = []; })).catch(() => {});
+    berkas.then(([data, daftar]) => ctx.decodeAudioData(data).then((b) => { buf = b; letak = daftar; gumam = ulang('gumam', saring); yel = ulang('yel', saring); angin = ulang('angin', lapangan); dangdut = ulang('dangdut', lapangan); for (const f of antre) f(); antre = []; })).catch(() => {});
   }
   for (const jenis of ['pointerdown', 'keydown']) addEventListener(jenis, buka, { capture: true });
   const pilihSuara = () => { const v = globalThis.speechSynthesis?.getVoices().filter((s) => /^id([-_]|$)/i.test(s.lang)) ?? []; suaraId = v.find((s) => s.localService) || v[0] || null; }; pilihSuara(); globalThis.speechSynthesis?.addEventListener?.('voiceschanged', pilihSuara);
@@ -53,12 +53,20 @@ export function createSuara() {
   const orang = (nama, keras, pan = 0, opsi) => main(nama, keras, pan, { tujuan: saring, laju: acak(0.05), ...opsi });
 
   const HAJAR = { ringan: 'pukul1', berat: 'pukul2', jatuh: 'pukul3', injak: 'pukul2' };
-  const JURUS = { api: 'api', laser: 'laser', topan: 'angin', seribu: 'desir', atom: 'tenaga' };
-  let lalu = null, gairah = 0, untukYel = 14, peringatan = 0, tiup = 0;
+  const JURUS = { api: 'api', laser: 'laser', topan: 'angin', seribu: 'desir', atom: 'tenaga', tapi: 'api', hapi: 'api', dewa: 'ledak' };
+  let lalu = null, detikDewa = 0, gairah = 0, untukYel = 14, peringatan = 0, tiup = 0;
   function react(e) {
     if (!buf) return; const { type, by, on, kuat, jenis, x = 0, z = 0 } = e, at = on || by || { x, z }, kita = by?.team === 0;
     if (type === 'whistle') main('peluit', 0.5, 0, { laju: acak(0.02) });
     if (type === 'foul' || type === 'offside') { main('peluitPanjang', 0.55); orang(kita ? 'keluh' : 'sorak', 0.5); }
+    if (type === 'kartu') { main('peluit', 0.6); main('peluit', 0.6, 0, { tunda: 0.22 }); orang(e.merah || kita ? 'keluh' : 'sorak', 0.8, 0, { tunda: 0.7 }); gairah = 1; }
+    if (type === 'amuk') { const lucu = jenis !== 'pemain' && jenis !== 'wasit'; orang(lucu ? 'sorak' : 'gol', 0.9); orang('kaget', 1, 0.3, { tunda: 0.3 }); if (jenis === 'ayam') { main('kokok', 0.9); main('petok', 0.8, 0.2, { tunda: 1.3 }); } else if (jenis === 'kambing') main('embik', 1); else if (!lucu) di('hiya', 0.8, at, { tunda: 0.5, laju: 0.9 }); gairah = 1; }
+    if (type === 'seruduk') { di('pukul3', 1, at); di('jatuh', 0.9, at, { tunda: 0.15 }); di('embik', 0.9, by, { tunda: 0.4, laju: acak(0.06) }); orang('kaget', 0.9); }
+    if (type === 'sandal') { di('tampar', 1, at, { laju: acak(0.1) }); orang('kaget', 0.4); }
+    if (type === 'bubar') { main('peluitPanjang', 0.6); orang(['roboh', 'diseruduk', 'lepas', 'sepi'].includes(e.hasil) ? 'keluh' : 'tepuk', 0.9, 0, { tunda: 0.4 }); }
+    if (type === 'selip') { di('jatuh', 0.8, by, { tunda: 0.3 }); orang('kaget', 0.6); }
+    if (type === 'silang') { gairah = max(gairah, 0.8); orang('kaget', 0.45, sign(at.x) * 0.3, { tunda: 0.3 }); }
+    if (type === 'sundul') di('pukul1', jenis === 'lirik' ? 0.35 : 0.6, by, { laju: 1.45 + acak(0.1) - 1 });
     if (type === 'half' || type === 'full') { main('peluit', 0.5); main('peluit', 0.5, 0, { tunda: 0.42 }); if (type === 'full') main('peluitPanjang', 0.6, 0, { tunda: 0.84 }); orang('tepuk', 0.9, 0, { tunda: 0.7 }); }
     if (type === 'goal') { const g = 1.15; orang('gol', kita ? g : 0.55, 0, { tunda: 0.08 }); di('jaring', 1, e.by || at); if (kita) { orang('terompet', 0.5, -0.4, { tunda: 1.2 }); orang('tepuk', 0.8, 0.3, { tunda: 2.4 }); gairah = 1; untukYel = 3.5; } else { orang('keluh', 0.95, 0, { tunda: 0.12 }); gairah = 0.3; } main('peluitPanjang', 0.35, 0, { tunda: 0.9 }); }
     if (type === 'shot') { gairah = max(gairah, 0.7); orang('kaget', 0.5, sign(at.x) * 0.3); }
@@ -66,7 +74,10 @@ export function createSuara() {
     if (type === 'tackle') di('gesek', 0.7, by, { laju: acak() });
     if (type === 'trip') { di('pukul1', 0.7, at); di('jatuh', 0.8, at, { tunda: 0.3 }); di(satu(['aduh1', 'aduh2', 'aduh3']), 0.6, at, { tunda: 0.05, laju: acak() }); orang('kaget', 0.6); }
     if (type === 'hit' || type === 'stomp') { if (KAKI.includes(e.jurus)) di(satu(['sepak1', 'sepak2']), kuat === 'ringan' ? 0.7 : 1, at, { laju: acak(0.1) }); else if (e.jurus === 'balik') di('tampar', 1, at, { laju: acak(0.08) }); if (!KAKI.includes(e.jurus) || kuat === 'jatuh') di(HAJAR[kuat] || 'pukul2', 1, at, { laju: acak(0.1) }); di(satu(['aduh1', 'aduh2', 'aduh3']), kuat === 'ringan' ? 0.35 : 0.65, at, { tunda: 0.04, laju: acak(0.12) }); if (kuat === 'jatuh') di('jatuh', 0.9, at, { tunda: 0.4 }); if (kuat !== 'ringan') { orang('kaget', 0.6); gairah = max(gairah, 0.6); } }
-    if (type === 'fly') di('hiya', 0.7, by, { laju: acak() });
+    if (type === 'fly') { di('hiya', 0.7, by, { laju: acak() }); if (LARI.includes(e.jurus)) { di('desir', 1, by, { laju: 0.7 }); di('desir', 0.8, by, { laju: 1.1, tunda: 0.16 }); } }
+    if (type === 'tangkis') { di('pukul1', e.tepat ? 0.9 : 0.6, at, { laju: e.tepat ? 1.35 : acak() }); if (e.tepat) { di('tampar', 0.7, at, { laju: 1.3 }); orang('kaget', 0.6); } }
+    if (type === 'pingsan') { di('aduh3', 0.8, at, { laju: 0.8 }); orang('kaget', 0.8, 0, { tunda: 0.15 }); }
+    if (type === 'ko') { di('pukul3', 1.1, at, { laju: 0.8 }); main('peluitPanjang', 0.5, 0, { tunda: 0.7 }); orang('sorak', 1, 0, { tunda: 0.3 }); gairah = 1; }
     if (type === 'punch' || type === 'dodge' || type === 'gocek') di('desir', type === 'punch' ? 0.35 : 0.5, by, { laju: acak(0.12) });
     if (type === 'gocek' && jenis === 'pelangi') { di('pelangi', 0.8, by, { laju: acak(0.04) }); orang('kaget', 0.7, 0, { tunda: 0.55 }); }
     if (type === 'gocek' && on) orang('kaget', 0.7);
@@ -74,6 +85,7 @@ export function createSuara() {
     if (type === 'banting') { di('jatuh', 1.1, at); di('pukul3', 0.8, at); di('aduh2', 0.8, at, { tunda: 0.06 }); orang('sorak', 0.8); }
     if (type === 'block' || type === 'rebut' || type === 'adubahu') di(type === 'rebut' ? 'oper1' : 'pukul1', 0.6, at, { laju: acak() });
     if (type === 'lepas') orang('keluh', 0.35);
+    if (type === 'pantul') di('bambu', clamp(e.v / 24, 0.15, 0.8), e, { laju: acak(0.08) }); if (type === 'ekstra' || type === 'sergap') di('desir', type === 'ekstra' ? 0.9 : 0.55, by, { laju: 0.85 }); if (type === 'angkat') di('sentuh1', 0.7, by); if (type === 'panggil') di('hiya', 0.35, by, { laju: 0.9 });
     if (type === 'minta') di('hiya', 0.4, by, { laju: 0.82 });
     if (type === 'pamungkas') { di('tenaga', 0.95, by); gairah = 1; orang('kaget', 0.8, 0, { tunda: 0.4 }); }
     if (type === 'ledak') { di('ledak', 1.5, at); orang('sorak', 0.9, 0, { tunda: 0.6 }); }
@@ -88,10 +100,12 @@ export function createSuara() {
     else if (lalu && lalu.owner >= 0 && owner < 0) di('oper1', 0.6, b);
     lalu = kini;
     const P = game.pamungkas; if (P?.lepas && !tiup && JURUS[P.jenis]) di(JURUS[P.jenis], P.jenis === 'api' || P.jenis === 'laser' ? 1.2 : 0.8, b); tiup = P?.lepas ? 1 : 0;
+    if (P?.jenis === 'dewa' && !P.lepas) { if (P.t > 1.04 && detikDewa <= 1.04) { di('ledak', 0.8, b, { laju: 1.25 }); di('desir', 1, b, { laju: 0.45 }); } if (P.t > 2.7 && detikDewa <= 2.7) di('tenaga', 0.9, b, { laju: 0.7 }); detikDewa = P.t; } else detikDewa = 0;
     const t = game.pause ? 0.1 : tegang(b, game.owner); gairah = max(gairah * exp(-dt / 5), t); peringatan -= dt; if (t > 0.72 && peringatan < 0 && game.owner) { peringatan = 9; orang('kaget', 0.4, sign(b.x) * 0.35); }
     ke(gumam.gain, 0.34 + 0.55 * gairah, 0.35); ke(saring.frequency, 1700 + 5200 * gairah, 0.4);
     untukYel -= dt; if (untukYel < -19) untukYel = 26 + random() * 30; volumeYel = untukYel < 0 && !game.pause ? 0.42 : 0; ke(yel.gain, volumeYel, 1.3);
     const pusaran = !!game.badai || (P?.lepas && P.jenis === 'topan'); ke(angin.gain, pusaran ? 0.9 : 0, pusaran ? 0.15 : 0.6);
+    const R = game.ricuh, h = R?.sisi && !R.bubar ? R.hewan?.[0] : null; ke(dangdut.gain, h?.jenis === 'salon' ? 0.8 : 0, h ? 0.1 : 0.5); if (h?.jenis === 'ayam' && (petok -= dt) < 0) { petok = h.v > 4 ? 0.8 : 1.8; di('petok', 0.8, h, { laju: acak(0.12) }); }
     berbicara -= dt; ke(sela.gain, berbicara > 0 ? 0.62 : 1, 0.2); // penonton mengecil selama komentator berbicara
   }
   function langkah(p, laju, bawa) { if (!buf) return; const [g] = arah(p.x, p.z); if (telinga.dekat && g > 0.4) di(satu(['tapak1', 'tapak2', 'tapak3']), clamp(laju / 16, 0.12, 0.5), p, { laju: acak(0.12) }); if (bawa) di(satu(['sentuh1', 'sentuh2']), telinga.dekat ? 0.4 : 0.22, p, { laju: acak(0.1) }); }

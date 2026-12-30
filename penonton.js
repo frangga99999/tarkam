@@ -1,5 +1,6 @@
 // Warga yang menonton: kartu berdiri dari atlas render Blender, posenya dipilih dan digerakkan di shader.
 import * as THREE from 'three';
+import { RINGAN } from './ringan.js';
 import { HALF_X, attackDir } from './game.js';
 import { DIAM as TEDUH } from './pitch.js';
 import { TRIBUN, POHON_PANJAT } from './kampung.js';
@@ -62,6 +63,7 @@ function susun() { // letak tetap: acak berbiji, supaya kerumunan selalu sama
   baris(dekat, -56, 56, (u, a) => [u, 38.4 + a * 0.4, Math.PI], 0.80, 3, duduk);
   baris(dekat, -56, 56, (u, a) => [u, 39.4 + a * 0.5, Math.PI], 0.66, 2.2, campur);
   baris(dekat, -56, 56, (u, a) => [u, 40.5 + a * 0.6, Math.PI], 0.80, 4, campur);
+  if (RINGAN) { const jarang = (a) => a.filter((o, i) => i % 5 < 4 || o[1][3] === 0 || o[1][3] < 0); const j = jarang(jauh); return { semua: [...j, ...jarang(dekat)], jauh: j.length }; } // HP: empat dari lima warga
   return { semua: [...jauh, ...dekat], jauh: jauh.length };
 }
 
@@ -109,7 +111,7 @@ export function createPenonton(map) {
   const atribut = ['tempat', 'info', 'warna'].map((nama, k) => [nama, new THREE.InstancedBufferAttribute(new Float32Array(semua.flatMap((o) => o[k])), 4)]);
   const buat = (lapis, material) => {
     const g = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1, 1, lapis).translate(0.5, 0.5, 0)); atribut.forEach(([nama, a]) => g.setAttribute(nama, a));
-    const mesh = new THREE.Mesh(g, material); mesh.frustumCulled = false; root.add(mesh); return g;
+    const mesh = new THREE.Mesh(g, material); mesh.frustumCulled = false; root.add(mesh); return Object.assign(g, { mesh });
   };
   const kartu = buat(5, new THREE.ShaderMaterial({
     uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...uniforms }, fog: true, side: THREE.DoubleSide, alphaToCoverage: true,
@@ -135,7 +137,7 @@ export function createPenonton(map) {
       vec3 celup(vec3 c) { if (vWarna.r <= 0.) return c; float k = max(c.g - max(c.r, c.b), 0.); c.g = min(c.g, (c.r + c.b) * .52); return c + k * vWarna * vec3(1.18, 1., .84); }
       void main() {
         vec4 a = ambil(vA, vKotakA, -.4), b = ambil(vB, vKotakB, -.4); float tepi = min(max(fwidth(a.a), fwidth(b.a)) + .05, .4);
-        float ka = smoothstep(.42 - tepi, .42 + tepi, a.a) * (1. - vCampur), kb = smoothstep(.42 - tepi, .42 + tepi, b.a) * vCampur, alpha = ka + kb; if (alpha < .06) discard;
+        float ka = smoothstep(.42 - tepi, .42 + tepi, a.a) * (1. - vCampur), kb = smoothstep(.42 - tepi, .42 + tepi, b.a) * vCampur, alpha = ka + kb; if (alpha < ${RINGAN ? '.5' : '.06'}) discard;
         gl_FragColor = vec4((celup(a.rgb) * ka + celup(b.rgb) * kb) / alpha * vTeduh * terang, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -161,7 +163,7 @@ export function createPenonton(map) {
 
   const kuat = [0.06, 0.06];
   return {
-    root,
+    root, bayangan: bayangan.mesh,
     cheer(team, amount, x = attackDir(team) * HALF_X) { // x: tempat kejadian; tanpa itu dari gawang yang diserang
       const c = uniforms.sorak.value[team];
       if (amount > kuat[team] + 0.12) { c.y = kuat[team]; c.z = 0; c.w = x; } // sorakan baru merambat lagi dari awal

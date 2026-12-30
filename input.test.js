@@ -99,7 +99,7 @@ test('terobosan bertenaga, tendangan terbang sekali tekan, dan Command+R tetap m
 test('membanting, gerak tipu, rainbow flick, dan jurus kampung; garis miring tidak dipakai', () => {
   const k = createInput(true);
   assert.equal(k.down('KeyY', 'y', false, 0), true); assert.equal(k.read(1).slam, true); assert.equal(k.read(2).slam, undefined);
-  assert.equal(k.down('Digit4', '4', false, 3), false); assert.equal(k.down('Slash', '/', false, 4), false); assert.equal(k.read(5).jurus, undefined);
+  assert.equal(k.down('Digit4', '4', false, 3), true); assert.equal(k.down('Digit4', '4', true, 3), true); assert.equal(k.read(3.5).tangkis, true); assert.equal(k.read(3.6).tangkis, undefined); assert.equal(k.down('Slash', '/', false, 4), false); assert.equal(k.read(5).jurus, undefined);
   assert.equal(k.down('Digit1', '1', false, 6), true); assert.equal(k.read(7).pelangi, true); assert.equal(k.read(7).pelangi, undefined);
   k.down('Enter', 'Enter', false, 8); k.down('Enter', 'Enter', true, 9); assert.equal(k.read(10).jurus, true); assert.equal(k.read(11).jurus, undefined);
   assert.equal(k.down('KeyQ', 'q', false, 12), true); assert.equal(k.read(13).gocek, true); assert.equal(k.read(14).gocek, undefined);
@@ -109,4 +109,9 @@ test('arah dari mata pemain: maju mengikuti pandangan, samping dan mundur terkun
   const arah = createArah(), dekat = ([x, z], a) => assert.ok(Math.hypot(x - Math.cos(a), z - Math.sin(a)) < 1e-9, `${x} ${z}`);
   assert.deepEqual(arah(0, 0, 1), [0, 0]); dekat(arah(0, -1, 0.5), 0.5); dekat(arah(0, -1, 0.9), 0.9); dekat(arah(1, 0, 0.9), 0.9 + Math.PI / 2); dekat(arah(1, 0, 1.4), 0.9 + Math.PI / 2);
   dekat(arah(1, -1, 1.4), 1.4 + Math.PI / 4); dekat(arah(0, 1, 2), 2 + Math.PI); dekat(arah(0, 1, 3), 2 + Math.PI);
+});
+test('lari cepat ditekan dua kali = tenaga ekstra; ditahan atau berjauhan tidak', () => {
+  const k = createInput(false); k.down('ControlLeft', 'Control', false, 0); k.up('ControlLeft', 'Control', 80); assert.ok(!k.read(90).ekstra); k.down('ControlLeft', 'Control', false, 200); assert.ok(k.read(210).ekstra); assert.ok(!k.read(220).ekstra);
+  k.down('ControlLeft', 'Control', true, 300); k.up('ControlLeft', 'Control', 900); k.down('ControlLeft', 'Control', false, 1800); assert.ok(!k.read(1810).ekstra);
+  k.clear(); k.stik(0, -1, true, 3000); k.stik(0, -1, false, 3100); k.stik(0, -1, true, 3200); assert.ok(k.read(3210).ekstra);
 });

@@ -34,6 +34,31 @@ const KATA = {
     ['Wasit! Lihat ke sini, Wasit!', 'Dibiarkan! Dibayar berapa itu wasitnya?'],
   ],
   advantage: [['Main terus! Wasit memberi keuntungan.'], ['Lanjut! Bola masih di kampung sebelah.']],
+  silang: [
+    ['Umpan silang! Kotak penalti ramai seperti pasar!', 'Dikirim ke tengah! Siapa yang nyundul?'],
+    ['Awas, umpan silang! Kiper, buka mata!', 'Bola dikirim dari sayap! Jaga orangnya!'],
+  ],
+  silangawal: [['Dikirim dari jauh! Beknya belum sempat berbaris!', 'Umpan silang lebih awal, langsung ke jantung pertahanan!'], ['Awas, dikirim dari jauh! Mundur, mundur!']],
+  silangmendatar: [['Bola keras menyusur mulut gawang! Tinggal sontek!', 'Mendatar ke depan gawang! Ada yang menyambut?'], ['Bola liar di depan gawang kita! Buang!']],
+  silangtarik: [['Ditarik ke belakang! Ada yang menunggu!'], ['Ditarik mundur, awas pelari kedua!']],
+  sundulterbang: [['Sundulan terbang! Giginya masih utuh?', 'Menjatuhkan diri demi bola! Laundry siap-siap!'], ['Sundulan terbang kampung sebelah! Nekat betul!']],
+  sundultukik: [['Disundul menukik ke tanah!', 'Dipantulkan! Kiper paling benci bola begini!'], ['Sundulan menukik! Awas, Kiper!']],
+  sundullirik: [['Cuma dilirik pakai pelipis!', 'Dibelokkan tipis ke tiang jauh!'], ['Dibelokkan tipis! Licin betul kepalanya!']],
+  sundullob: [['Disundul melambung! Kipernya kejauhan jajan!'], ['Kiper kita maju kejauhan, bolanya lewat atas!']],
+  sundulsapu: [['Disapu pakai kepala! Aman!', 'Buang! Jidatnya jidat besi!'], ['Dibuang jauh pakai kepala.']],
+  kartu: [
+    ['Kartu kuning untuk pemain kita! Kuningnya bekas bungkus nasi.', 'Kuning! Jangan melawan, Mas, nanti panjang.'],
+    ['Kartu kuning kampung sebelah! Rasakan!', 'Kuning! Cuma kuning? Ya sudahlah.'],
+  ],
+  merah: [['Lho, cuma kuning? Itu harusnya merah! Penonton mulai berdiri!'], ['Cuma kuning?! Itu merah, Wasit! Merah!']],
+  amukpemain: [['Penonton turun! Mereka mengejar pemain kita! Lari, Mas!', 'Waduh, warga masuk lapangan! Sandal beterbangan!']],
+  amukwasit: [['Penonton tidak terima! Wasitnya dikejar! Hansip, tolong hansip!', 'Lari, Pak Wasit! Warga turun semua!']],
+  amukayam: [['Lho, ayam siapa itu? Tangkap, Mas, itu punya Bu RT!', 'Ada ayam masuk lapangan! Bukan pemain pengganti!']], bubartangkap: [['Dapat! Malam ini Bu RT batal masak opor!']], bubarlepas: [['Ayamnya kabur ke kebun. Sudahlah, main bola lagi!']],
+  amukkambing: [['Awas! Hadiah juara satunya lepas! Menyingkir!', 'Kambing panitia mengamuk! Jangan pakai rompi merah!']], bubarluput: [['Kambingnya kehabisan tenaga. Lincah betul!']], bubardiseruduk: [['Kambing satu, pemain kosong!']], seruduk: [['Diseruduk! Tandukannya lebih bagus dari penyerang kita!']],
+  amukjoget: [['Tarik, Mang! Semua joget dulu!', 'Siapa yang menyetel dangdut? Ya sudah, sekalian goyang!']], bubargoyang: [['Asyik! Badan segar lagi, lanjut main!']], bubarsepi: [['Lagunya habis. Kurang goyang, Mas!']],
+  amuksandal: [['Hujan sandal! Menunduk, Mas!', 'Sandal beterbangan! Yang merasa kehilangan, ambil di pos ronda!']], bubarbersih: [['Tidak satu pun kena! Belut kalah licin!']], sandal: [['Kena sandal! Ukuran empat puluh dua!', 'Pletak! Itu sandal Pak Lurah!']],
+  bubarmenang: [['Warganya kapok semua! Jagoan kampung betul!']], bubarroboh: [['Sudah, sudah! Hansip datang, warga dibubarkan!']], bubarlolos: [['Lolos! Warganya kehabisan napas, kembali ke warung.']],
+  selip: [['Terpeleset sandalnya sendiri!', 'Dikecoh! Warga mencium rumput!']],
   half: [['Turun minum! Es teh dan gorengan sudah siap.', 'Babak pertama selesai. Silakan jajan dulu, warga.']],
   full: [['Selesai! Terima kasih, warga. Sampahnya jangan ditinggal.', 'Bubar! Yang kalah mencuci rompi.']],
   save: [
@@ -48,6 +73,11 @@ const KATA = {
     ['Dibanting! Ini lapangan bola, bukan sasana gulat!', 'Gedebuk! Tanahnya sampai retak, saudara-saudara!', 'Diangkat, dibanting! Tukang angkut beras, rupanya.'],
     ['Pemain kita dibanting! Panggil tukang urut!', 'Waduh, terbang sebentar lalu mendarat.'],
   ],
+  sambar: [['Kepalanya disambar dari belakang! Mukanya mencium lapangan!', 'Jebret! Dari belakang, tanpa permisi!'], ['Pemain kita disambar dari belakang! Curang, tapi indah.', 'Aduh, giginya cek dulu, Mas!']],
+  tangkis: [['Ditepis! Sekarang giliran dia yang kaget!', 'Tangkisan rapi, murid pencak silat ini!'], ['Pukulan kita ditepis! Awas balasannya!']],
+  pingsan: [['Pingsan! Kipasi pakai koran!', 'Matanya berputar! Minyak kayu putih, cepat!'], ['Pemain kita pingsan! Siapa bawa teh manis?', 'Bangun, Mas, masih babak ini juga!']],
+  ko: [['K.O.! Habis nyawanya! Panggil gerobak!'], ['Pemain kita K.O.! Cadangan, copot sarungmu, masuk!']],
+  juruslari: [['Terbang! Anginnya sampai ke warung!', 'Jurus apa itu?! Topi Pak RT ikut terbang!'], ['Awas, lawannya terbang!', 'Merunduk! Merunduk!']],
   tepis: [
     ['Lolos dari cengkeraman! Licin seperti belut.'],
     ['Gagal membanting! Lawannya makan singkong dua piring.'],
@@ -82,6 +112,7 @@ const KATA = {
     ['Lawan main pelangi! Kepala kita dilewati!', 'Dilangkahi lewat udara! Jangan melongo!'],
   ],
   jitu: [['Pas di tengah! Ini pasti jadi!', 'Timing-nya sempurna, seperti tukang bakso lewat!'], ['Pas!']],
+  angkat: [['Bolanya diangkat sendiri! Mau dihajar di udara!', 'Dicungkil! Awas, bakal ada voli!']],
   minta: [['Dia minta bola! Oper, Mas, jangan pelit!', 'Angkat tangan, tanda kosong. Atau mau izin pulang?']],
   block: [
     ['Dia menangkis! Rupanya rajin latihan silat.', 'Ditangkis! Sudah hafal sama jurus kampung kita.'],
@@ -96,7 +127,7 @@ const KATA = {
     ['Kebobolan! Kipernya habis begadang ronda.', 'Kampung sebelah mencetak gol. Tenang, masih sore.'],
   ],
 };
-const PENTING = { goal: 4, full: 4, half: 4, ledak: 4, pamungkas: 4, jitu: 4, badai: 3, padam: 3, ganti: 3, banting: 3, offside: 3, foul: 3, hit: 2, trip: 2, stomp: 2, fly: 2 };
+const PENTING = { amukayam: 5, amukkambing: 5, amukjoget: 5, amuksandal: 5, bubartangkap: 5, bubarlepas: 5, bubarluput: 5, bubardiseruduk: 5, bubargoyang: 5, bubarsepi: 5, bubarbersih: 5, seruduk: 3, sandal: 2, merah: 5, amukpemain: 5, amukwasit: 5, bubarmenang: 5, bubarroboh: 5, bubarlolos: 5, kartu: 4, silang: 2, silangawal: 2, silangmendatar: 2, silangtarik: 2, sundulterbang: 3, sundultukik: 2, sundullirik: 2, sundullob: 3, selip: 3, goal: 4, full: 4, half: 4, ledak: 4, pamungkas: 4, jitu: 4, badai: 3, padam: 3, ganti: 3, banting: 3, offside: 3, foul: 3, hit: 2, trip: 2, stomp: 2, fly: 2 };
 
 // say(kejadian, pelaku): kalimat acak yang tidak mengulang kalimat terakhir. Kejadian biasa tidak memotong kalimat penting.
 export function createCommentator(el, random = Math.random, ucap = null) { // ucap(teks, penting): dibacakan juga kalau ada

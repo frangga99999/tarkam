@@ -100,11 +100,12 @@ def skull(P):
 def head(h=.0012):
     v = Vol((-.108, -.135, 1.455), (.108, .126, 1.834), h); P = v.P; x, y, z = P[..., 0], P[..., 1], P[..., 2]; v.d = skull(P)
     # leher: silinder, trapezius, otot sternomastoid dari belakang telinga ke tulang dada, jakun, lekuk dada
-    v.add(cone(P, (0, .026, 1.47), (0, .018, 1.63), .0560, .0490), .018)
-    v.add(cone(P, (.018, .044, 1.58), (.058, .032, 1.455), .029, .032), .05)
+    v.add(cone(P, (0, .026, 1.47), (0, .018, 1.63), .0610, .0535), .018)
+    v.add(cone(P, (.022, .046, 1.590), (.070, .032, 1.470), .033, .040), .05)
     v.add(cone(P, (.0130, -.0325, 1.468), (.0540, .015, 1.655), .0088, .0125), .006)
     for c, w, h_ in ((1.5520, .0105, .0055), (1.4830, .0120, -.0060)): v.d -= h_ * np.exp(-((x / .0085) ** 2 + ((y + .040) / .022) ** 2 + ((z - c) / w) ** 2))
     v.cut(ell(P, NOSTRIL, (.0036, .0056, .0042), [[.94, -.34, 0], [.34, .94, 0], [0, 0, 1]]), .0025)
+    v.d = smax(v.d, np.hypot(x, y - .022) - .0690 - .85 * np.clip(z - 1.550, 0, 1), .014)      # di dalam kerah leher tidak boleh lebih besar daripada lubangnya
     # mata: kelopak menyelimuti rongga bola mata
     e = np.array(EYE, np.float32); r = np.linalg.norm(P - e, axis=-1); front = y < EYE[1] + .002; up, dn = lids(x); dx = np.abs(x - EYE[0])
     v.add(r - .0142, .010)
@@ -155,24 +156,29 @@ def line(X, Y, pts):
     return d
 
 def upper_arm(P):
-    s, e = A['shoulder'], A['elbow']; d = cone(P, s, e, .049, .037)
+    """Deltoid menyempit ke lekuk di atas siku; bisep di depan, trisep berbentuk tapal kuda di belakang. Lingkar bawahnya sama dengan pangkal lengan bawah supaya siku tidak menggelembung."""
+    s, e = A['shoulder'], A['elbow']; d = cone(P, s, e, .0500, .0335)
     d = smin(d, ell(P, s + (.012, 0, -.018), (.058, .055, .066)), .03)
-    d = smin(d, cone(P, s * .62 + e * .38 + (-.006, -.021, -.006), s * .24 + e * .76 + (-.002, -.017, -.002), .031, .023), .018)      # bisep
-    return smin(d, cone(P, s * .65 + e * .35 + (.004, .022, .004), s * .34 + e * .66 + (.003, .018, .003), .031, .021), .018)       # trisep
+    d = smin(d, cone(P, s * .66 + e * .34 + (-.006, -.0185, -.006), s * .28 + e * .72 + (-.002, -.0125, -.002), .0365, .0255), .024)      # bisep
+    d = smin(d, cone(P, s * .70 + e * .30 + (.010, .0185, .006), s * .36 + e * .64 + (.006, .0150, .004), .0330, .0205), .018)       # trisep kepala panjang
+    return smin(d, cone(P, s * .60 + e * .40 + (-.010, .0160, -.008), s * .34 + e * .66 + (-.006, .0130, -.005), .0300, .0205), .018)   # trisep kepala samping
 def forearm(P, Q):
-    """Penampang lonjong yang berubah dari siku ke pergelangan, otot pengulur di sisi jempol dan penekuk di sisi dalam."""
-    a, b, c = Q[..., 0], Q[..., 1], Q[..., 2]; at = [-.312, -.254, -.215, -.170, -.120, -.070, -.030, .000, .034]; f = lambda v: np.interp(a, at, v).astype(np.float32)
-    mid = f([.021, .0195, .013, .008, .004, .001, 0, 0, 0]); d = (np.sqrt(((b - mid) / f([.018, .0400, .0435, .0415, .0355, .0310, .0290, .0288, .0190])) ** 2 + (c / f([.016, .0370, .0385, .0355, .0300, .0245, .0212, .0198, .0085])) ** 2) - 1) * f([.017, .037, .038, .036, .031, .026, .023, .022, .012])
-    d = np.maximum(np.maximum(d, -.312 - a), a - .034)
-    d = smin(d, cone(Q, (-.300, -.004, -.020), (-.150, -.016, -.010), .0190, .0150), .022)      # brakioradialis
-    d = smin(d, cone(Q, (-.245, .010, .020), (-.130, .006, .010), .0205, .0130), .022)           # penekuk jari
-    d = smin(d, cone(Q, (-.262, .045, -.004), (-.120, .022, -.012), .0105, .0070), .016)         # tulang hasta
-    d = smin(d, ell(Q, (-.258, .0475, .000), (.0165, .0120, .0135)), .012)                       # ujung siku
-    d = smin(d, ell(Q, (-.254, .018, .0350), (.0130, .0110, .0080)), .014); d = smin(d, ell(Q, (-.250, .014, -.0350), (.0140, .0120, .0075)), .014)
-    return smin(d, ell(Q, (-.012, .0215, -.0125), (.0095, .0075, .0075)), .010)                  # tonjolan pergelangan sisi kelingking
+    """Penampang lonjong yang mengalir dari siku ke pergelangan: paling tebal sepertiga pertama, lalu menipis menjadi urat dan tulang."""
+    a, b, c = Q[..., 0], Q[..., 1], Q[..., 2]; at = [-.302, -.278, -.254, -.212, -.170, -.120, -.070, -.030, .000, .034]; f = lambda v: np.interp(a, at, v).astype(np.float32)
+    mid = f([.0060, .0070, .0075, .0070, .0055, .0045, .0015, 0, 0, 0]); d = (np.sqrt(((b - mid) / f([.0170, .0275, .0318, .0362, .0362, .0314, .0286, .0272, .0276, .0190])) ** 2 + (c / f([.0165, .0270, .0308, .0332, .0314, .0264, .0224, .0200, .0190, .0085])) ** 2) - 1) * f([.017, .032, .035, .036, .034, .029, .025, .022, .021, .012])
+    d = np.maximum(np.maximum(d, -.302 - a), a - .034)
+    d = smin(d, cone(Q, (-.290, -.004, -.0120), (-.165, -.0130, -.0095), .0110, .0145), .022)      # brakioradialis, berpangkal di lengan atas
+    d = smin(d, cone(Q, (-.222, .003, .0130), (-.125, .004, .0085), .0160, .0120), .022)           # penekuk jari
+    d = smin(d, cone(Q, (-.215, .0215, -.0095), (-.110, .0160, -.0110), .0110, .0080), .018)       # pengulur jari
+    d = smin(d, cone(Q, (-.250, .0290, .0010), (-.050, .0190, -.0050), .0070, .0050), .012)        # tepi tulang hasta
+    d = smin(d, ell(Q, (-.257, .0315, .000), (.0140, .0085, .0110)), .014)                         # ujung siku
+    for y, z, r in ((-.0060, .0178, .0026), (.0030, .0184, .0022)): d = smin(d, cone(Q, (-.085, y * 1.2, z + .0040), (-.008, y, z), r, r), .006)      # dua urat di sisi dalam pergelangan
+    for p in (((-.205, -.020, -.0265), (-.150, -.004, -.0285), (-.095, .004, -.0235), (-.030, .000, -.0190)), ((-.150, -.004, -.0285), (-.110, -.016, -.0215), (-.050, -.018, -.0165))):      # pembuluh balik di punggung lengan
+        for u, w in zip(p[:-1], p[1:]): d = smin(d, cone(Q, u, w, .0021, .0019), .0045)
+    return smin(d, ell(Q, (-.012, .0205, -.0115), (.0095, .0075, .0075)), .012)                    # tonjolan pergelangan sisi kelingking
 def arms():
     v = Limb((-.405, -.092, -.074), (.208, .086, .074), .00105); P, Q = v.P, v.P0; a, b, c = Q[..., 0], Q[..., 1], Q[..., 2]
-    v.add(upper_arm(P), 0); v.add(forearm(P, Q), .022)
+    v.add(upper_arm(P), 0); v.add(forearm(P, Q), .026)
     # telapak: empat tulang telapak, bantalan pangkal jempol dan kelingking, bantalan di pangkal jari
     palm = np.full(a.shape, 1., np.float32); joint = {n: [np.asarray(q, np.float32) for q in p] for n, (p, _) in FINGER.items()}
     for n, y in (('index', -.0125), ('middle', -.0045), ('ring', .0040), ('pinky', .0120)): palm = smin(palm, cone(Q, (.004, y, .000), joint[n][0] + (0, 0, .0010), .0135, .0108), .011)
@@ -237,17 +243,32 @@ def socks():
     return v
 
 def torso_sdf(P):
-    z = [.80, .88, .96, 1.04, 1.12, 1.22, 1.32, 1.40, 1.455, 1.50, 1.56]
-    a = [.166, .170, .168, .160, .158, .172, .186, .180, .135, .080, .070]
-    b = [.122, .122, .116, .106, .103, .114, .124, .114, .098, .086, .080]
-    c = [.012, .012, .008, .000, -.002, .000, .004, .012, .018, .022, .022]
-    d = tube(P, z, a, b, c)
-    d = smin(d, ell(P, (.082, -.070, 1.335), (.078, .044, .062)), .04)                       # dada
-    d = smin(d, ell(P, (.100, .085, 1.34), (.070, .040, .10)), .05)                          # punggung
-    return smin(d, cone(P, (.046, .022, 1.498), A['shoulder'] + (.0, 0, .004), .046, .060), .045)
+    """Badan atlet: rongga dada, pinggang yang meramping, lalu otot satu per satu (dada, punggung lebar, trapezius, belikat, bahu, perut, otot miring, tulang belakang)."""
+    x, y, z = P[..., 0], P[..., 1], P[..., 2]; g = lambda c, r: gauss((x - c[0], r[0]), (y - c[1], r[1]), (z - c[2], r[2]))
+    at = [.80, .88, .96, 1.04, 1.11, 1.18, 1.25, 1.32, 1.39, 1.445, 1.50, 1.56]
+    d = tube(P, at, [.160, .166, .161, .144, .135, .142, .158, .170, .166, .130, .078, .066], [.116, .118, .110, .099, .094, .098, .106, .112, .106, .092, .080, .072], [.012, .013, .010, .002, -.002, -.001, .002, .006, .013, .019, .024, .024], 2.15)
+    # punggung lebar: dari ketiak menyempit ke pinggang, inilah yang membentuk huruf V
+    d = smin(d, cone(P, (.144, .034, 1.350), (.098, .050, 1.130), .062, .028), .040)
+    # dada: dua lempeng miring dengan tepi bawah yang tegas, serat atasnya naik ke tulang selangka
+    pec = smin(smax(ell(P, (.078, -.046, 1.372), (.104, .0440, .086), [[.95, .30, .06], [-.30, .95, 0], [-.06, -.02, 1]]), 1.312 + .10 * np.clip(x - .07, 0, 1) - z, .020), cone(P, (.050, -.058, 1.395), (.165, -.022, 1.402), .034, .040), .035)
+    d = smin(d, pec, .034)
+    # perut enam kotak dan otot miring di atas tulang panggul
+    for h, r in ((1.225, .030), (1.165, .029), (1.100, .034)): d = smin(d, ell(P, (.034, -.088 + .10 * (1.225 - h) ** 2, h), (.031, .016, r)), .014)
+    d = smin(d, cone(P, (.112, -.020, 1.190), (.126, -.004, 1.000), .028, .034), .050)
+    for k in range(4): d = smin(d, cone(P, (.134 - .006 * k, -.046 - .004 * k, 1.284 - .032 * k), (.144 - .006 * k, -.004, 1.306 - .032 * k), .0070, .0100), .020)      # serratus: jari-jari otot di sisi rusuk
+    # punggung: belikat dan otot yang menutupnya, otot tegak di kiri-kanan tulang belakang
+    d = smin(d, ell(P, (.092, .088, 1.375), (.062, .030, .070), [[.94, .20, .28], [-.18, .98, -.05], [-.28, 0, .96]]), .026)
+    d = smin(d, cone(P, (.034, .080, 1.280), (.040, .088, 1.000), .030, .030), .022)
+    # trapezius: dari tengkuk melandai ke ujung bahu, lalu bongkahan bahu tiga serat
+    d = smin(d, cone(P, (.024, .040, 1.555), (.146, .020, 1.455), .034, .032), .034); d = smin(d, cone(P, (.020, .070, 1.500), (.030, .095, 1.300), .030, .020), .030)
+    s = A['shoulder']; d = smin(d, ell(P, s + (.006, .000, -.012), (.064, .063, .074)), .046)
+    for q in (-.026, .026): d = smin(d, ell(P, s + (.008, q, -.030), (.043, .034, .064)), .022)
+    # alur: tulang dada, tulang belakang, garis putih perut, bawah dada, cekungan bawah selangka
+    d = d + .0060 * gauss((x, .012)) * np.clip((-y - .03) / .03, 0, 1) * np.clip((z - 1.02) / .06, 0, 1) * np.clip((1.43 - z) / .04, 0, 1) + .0120 * gauss((x, .016)) * np.clip((y - .03) / .03, 0, 1) * np.clip((z - .98) / .06, 0, 1) * np.clip((1.47 - z) / .05, 0, 1)
+    return d - .0045 * g((.075, -.055, 1.452), (.060, .030, .008)) + .0040 * g((.110, -.060, 1.425), (.030, .030, .012))
 TILT = .26      # kemiringan lubang leher: depan lebih rendah
 NECK = (.0905, -.010), (.0735, .0095)      # penampang kerah: (jari-jari, tinggi terhadap bidang leher) tepi bawah dan bibir atas
-rise = lambda P: P[..., 2] - 1.504 - (P[..., 1] - .02) * TILT - .020 * P[..., 0] ** 2 / (P[..., 0] ** 2 + (P[..., 1] - .022) ** 2 + 1e-9)      # tinggi terhadap bidang leher: condong ke depan, naik di pundak
+rise = lambda P: P[..., 2] - 1.514 - (P[..., 1] - .02) * TILT - .020 * P[..., 0] ** 2 / (P[..., 0] ** 2 + (P[..., 1] - .022) ** 2 + 1e-9)      # tinggi terhadap bidang leher: condong ke depan, naik di pundak
 def across(P):
     """Letak melintang kerah: 0 tepi bawah, 1 bibir atas; dan jaraknya dari sumbu penampang itu."""
     a, b = np.array(NECK, np.float32); q = np.stack([np.hypot(P[..., 0], P[..., 1] - .022), rise(P)], -1) - a; d = b - a; t = np.clip(q @ d / (d @ d), 0, 1); return t, np.linalg.norm(q - t[..., None] * d, axis=-1)
@@ -257,20 +278,20 @@ def yoke(P):
     return (rise(P) + .010 + s * (rho - NECK[0][0])) / np.sqrt(1 + s * s)
 def jersey(name):
     v = Vol((-.44, -.20, .80), (.44, .22, 1.56), .0062); P = v.P; z = P[..., 2]; t = (P - A['shoulder']) @ ARM
-    r = np.linalg.norm(P - A['shoulder'] - t[..., None] * ARM, axis=-1); sleeve = smax(r - np.interp(t, [0, .08, .185], [.053, .066, .078]), -.09 - t, .06)
-    chest = lambda P: smin(torso_sdf(P), ell(P, (0, -.052, 1.31), (.085, .058, .13)), .05)      # kain membentang di antara otot dada
-    v.add(smin(smax(chest(P) - .012 - .010 * np.clip((1.25 - z) / .3, 0, 1), yoke(P), .02), smax(sleeve, t - SLEEVE - .02, 0), .05), 0)
+    r = np.linalg.norm(P - A['shoulder'] - t[..., None] * ARM, axis=-1); sleeve = smax(r - np.interp(t, [0, .08, .185], [.056, .064, .071]), -.09 - t, .06)
+    chest = lambda P: smin(torso_sdf(P), ell(P, (0, -.040, 1.32), (.085, .058, .11)), .04)      # kain membentang di antara otot dada
+    v.add(smin(smax(chest(P) - .0065 - .015 * np.clip((1.16 - z) / .26, 0, 1), yoke(P), .02), smax(sleeve, t - SLEEVE - .02, 0), .05), 0)
     b = Vol((-.60, -.20, .72), (.60, .22, 1.56), .009); Q = b.P; b.add(smax(chest(Q), yoke(Q) + .008, .02), 0); b.add(cone(Q, A['shoulder'], A['elbow'], .046, .056), .02); b.add(tube(Q, [.70, .84, .92, 1.00], [.160, .176, .172, .160], [.112, .130, .124, .108], [.012, .014, .010, .002]), .03)
     hem = [(0, 0, .862), (0, 0, -1)]; cuffs = [[A['shoulder'] * (s, 1, 1) + ARM * (s, 1, 1) * SLEEVE, ARM * (s, 1, 1), lambda p, s=s: np.linalg.norm(p - A['shoulder'] * (s, 1, 1) - ARM * (s, 1, 1) * SLEEVE, axis=1) < .115] for s in (1, -1)]
     hole = lambda p: (np.hypot(p[:, 0], p[:, 1] - .022) < .0810) & (rise(p) > -.06)
     pin = lambda p: np.clip((.112 - np.hypot(p[:, 0], p[:, 1] - .022)) / .02, 0, 1) * (p[:, 2] > 1.40); snug = lambda p: np.clip((p[:, 2] - 1.16) / .24, 0, 1) * np.clip((.24 - np.hypot(p[:, 0], p[:, 1])) / .08, 0, 1)      # kain lebih di pinggang dan lengan, pas di bahu
-    o = drape(name, v, [hem, *cuffs], [b], pin, .036, frames=44, bend=.2, seed=11, tilt=(1.6, .9), hole=hole, snug=snug, calm=lambda p: np.clip((.190 - np.sqrt((p[:, 0] * .82) ** 2 + (p[:, 1] - .022) ** 2 + (p[:, 2] - 1.50) ** 2)) / .085, 0, 1)); lining(o, [hem, *cuffs])
+    o = drape(name, v, [hem, *cuffs], [b], pin, .042, frames=48, bend=.10, seed=11, tilt=(1.6, .9), hole=hole, snug=snug, calm=lambda p: np.clip((.190 - np.sqrt((p[:, 0] * .82) ** 2 + (p[:, 1] - .022) ** 2 + (p[:, 2] - 1.50) ** 2)) / .085, 0, 1)); lining(o, [hem, *cuffs])
     return o
 def collar(name, n, m):
     """Kerah rajut: pita tipis yang menyandar di leher, keliling n ruas dan penampang m titik, dengan UV sendiri di atlas jersey."""
     a, b = np.array(NECK); u = np.linspace(-np.pi, np.pi, n + 1); w = np.linspace(0, 1, m); d = (b - a) / np.linalg.norm(b - a); out = np.array((-d[1], d[0])) * (-1 if -d[1] < 0 else 1)
     side = np.where(w < .5, 1, -1); q = np.clip(np.where(w < .5, w * 2.1, (1 - w) * 2.1), 0, 1); prof = a + q[:, None] * (b - a) + (side * .0017 * np.sqrt(np.clip(1 - (2 * q - 1) ** 8, 0, 1)) + .0008 * np.sin(q * np.pi))[:, None] * out      # luar naik, bibir, dalam turun
-    U, _ = np.meshgrid(u, w, indexing='ij'); R, H = np.broadcast_to(prof[:, 0], U.shape), np.broadcast_to(prof[:, 1], U.shape); x, y = R * np.sin(U), .022 - R * np.cos(U); z = H + 1.504 + (y - .02) * TILT + .020 * np.sin(U) ** 2
+    U, _ = np.meshgrid(u, w, indexing='ij'); R, H = np.broadcast_to(prof[:, 0], U.shape), np.broadcast_to(prof[:, 1], U.shape); x, y = R * np.sin(U), .022 - R * np.cos(U); z = H + 1.514 + (y - .02) * TILT + .020 * np.sin(U) ** 2
     return ring(name, np.stack([x, y, z], -1), np.stack([.5 + .098 * U / np.pi, np.broadcast_to(.508 + .050 * w, U.shape)], -1))
 def shorts(name):
     v = Vol((-.28, -.21, .54), (.28, .23, 1.05), .0062); P = v.P; z = P[..., 2]

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, step, preview, HALF_X, HALF_Z, BALL_R, GOAL_HALF, GOAL_H, SIX_X, SPOT, BOX_X, BOX_Z, TUNE, FORMASI, BANTING, GOCEK, pakaiFormasi, gantiPemain, JURUS, TERBANG, attackDir, arahkan } from './game.js';
+import { createGame, step, preview, HALF_X, HALF_Z, BALL_R, GOAL_HALF, GOAL_H, SIX_X, SPOT, BOX_X, BOX_Z, TUNE, FORMASI, BANTING, SAMBAR, UPPER, LARI, GOCEK, pakaiFormasi, gantiPemain, JURUS, TERBANG, attackDir, arahkan, gain, teknik, TERIMA } from './game.js';
 import { KAMPUNG, STATUS, DRIBEL, regu, pemain } from './tim.js';
-import { jarum, PAS, PAMUNGKAS, SERANGAN, mulaiPamungkas } from './pamungkas.js';
+import { jarum, KEDUA, SEMPIT, PAMUNGKAS, SERANGAN, mulaiPamungkas } from './pamungkas.js';
 import { solve, fly } from './bola.js';
 
 const DT = 1 / 60, idle = { x: 0, z: 0 };
@@ -267,9 +267,9 @@ test('pukulan kena hanya di depan dan dalam jangkauan', () => {
 
 test('satu jab hanya membuat meringis; pukulan beruntun menyambung, makin sakit, sampai roboh', () => {
   const { g, you, foe } = duel({ x: 1.1 }), jurus = [];
-  pin(g, foe, { x: 1.1, z: 0 }, 1.6, (i) => ({ ...idle, punch: i % 12 === 0 }), calm);
+  pin(g, foe, { x: 1.1, z: 0 }, 2.6, (i) => ({ ...idle, punch: i % 12 === 0 }), calm);
   g.events.forEach((e) => { if (e.type === 'punch') jurus.push(e.jurus); });
-  assert.deepEqual(jurus.slice(0, 4), ['jab', 'punch', 'hook', 'upper']);
+  assert.deepEqual(jurus.slice(0, 3), ['jab', 'punch', 'hook']); assert.ok(UPPER.includes(jurus[3]), jurus[3]);
   const kuat = hits(g); assert.equal(kuat[0], 'ringan'); assert.equal(kuat.at(-1), 'jatuh'); assert.equal(foe.move, 'down'); assert.ok(foe.sakit > 0.4, `sakit ${foe.sakit}`);
   const parah = foe.sakit; wait(g, 5); assert.equal(foe.move, ''); assert.ok(foe.sakit < parah && foe.sakit > 0.2, 'pulih perlahan'); assert.equal(you.move, '');
 });
@@ -295,7 +295,7 @@ test('tendangan terbang merobohkan lawan di depan; yang meleset tertinggal; tida
   assert.equal(foe.move, 'down'); assert.equal(foe.action, JURUS[you.jurus].jatuh[0]); assert.ok(foe.x > 3.5, 'terpental'); assert.equal(hits(g)[0], 'jatuh');
   ({ g, you, foe } = duel({ z: 12 }));
   step(g, { ...idle, fly: true }, DT, half); wait(g, 0.7, idle, half); assert.ok(you.x > 3 && you.x < 5.5, `melayang ${you.x}`); assert.equal(you.move, 'fly');
-  wait(g, 0.5, idle, half); step(g, { ...idle, fly: true }, DT, half); assert.equal(you.move, '', 'masih jeda');
+  assert.ok(until(g, () => !you.move, 1.5)); step(g, { ...idle, fly: true }, DT, half); assert.equal(you.move, '', 'masih jeda'); wait(g, 0.12, idle, half); step(g, { ...idle, fly: true }, DT, half); assert.equal(you.move, 'fly', 'jedanya hanya 0,10 detik');
   ({ g, you } = duel({ x: 3 })); own(g, 9); step(g, { ...idle, fly: true }, DT, half); assert.equal(you.move, '');
 });
 
@@ -474,7 +474,7 @@ const jurus = (jenis, keep = {}, seed = 3) => { const rnd = () => (seed = (seed 
 test('jurus pamungkas butuh meteran penuh; selama ancang-ancang waktu berhenti; bola lalu melesat ke gawang', () => {
   const kosong = scene({ 9: { x: 28, dx: 1 } }, { x: 28.6 }); own(kosong, 9); step(kosong, { ...idle, jurus: 'api' }, DT, half); assert.equal(kosong.pamungkas, null); assert.ok(kosong.events.some((e) => e.type === 'belum'));
   for (const jenis of SERANGAN) {
-    const { g, rnd } = jurus(jenis, { 20: { x: 33, z: 8 } }), clock = g.clock, x = g.players[20].x; assert.equal(g.pamungkas.jenis, jenis); assert.ok(g.ki[0] < 0.01);
+    const { g, rnd } = jurus(jenis, { 20: { x: 33, z: 8 } }), clock = g.clock, x = g.players[20].x; assert.equal(g.pamungkas.jenis, jenis); assert.ok(Math.abs(g.ki[0] - (PAMUNGKAS[jenis].kedua ? 1 - KEDUA : 0)) < 0.01, 'jurus kedua lebih murah');
     wait(g, PAMUNGKAS[jenis].lepas - 0.1, idle, rnd); assert.equal(g.clock, clock); assert.equal(g.players[20].x, x);
     assert.ok(until(g, () => g.ball.vx > 5, 0.4, idle, rnd), jenis);
     assert.ok(until(g, () => !g.pamungkas, 5, idle, rnd), `${jenis} selesai`);
@@ -482,7 +482,7 @@ test('jurus pamungkas butuh meteran penuh; selama ancang-ancang waktu berhenti; 
 });
 test('bar timing jurus: tepat di tengah pasti gol; meleset atau tidak ditekan peluangnya 50:50; seribu bayangan pun hanya satu gol', () => {
   const coba = (jenis, i, tekan) => { let s = i * 7919 + 1; const rnd = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; const { g } = jurus(jenis, {}, 11 + i * 97), P = g.pamungkas; let ditekan = false;
-    for (let t = 0; t < 420 && !(g.goal || (P.lepas && !g.pamungkas && (g.owner || g.restart))); t++) { const x = jarum(P.t + DT), kini = !P.lepas && P.t > 0.3 && !ditekan && (tekan === 'pas' ? Math.abs(x - 0.5) < PAS * 0.6 : tekan === 'luput' && x < 0.2); ditekan ||= kini; step(g, kini ? { ...idle, jurus: true } : idle, DT, rnd); }
+    for (let t = 0; t < 420 && !(g.goal || (P.lepas && !g.pamungkas && (g.owner || g.restart))); t++) { const x = jarum(P.t + DT), kini = !P.lepas && P.t > 0.3 && !ditekan && (tekan === 'pas' ? Math.abs(x - 0.5) < SEMPIT * 0.9 : tekan === 'luput' && x < 0.2); ditekan ||= kini; step(g, kini ? { ...idle, jurus: true } : idle, DT, rnd); }
     assert.ok(g.score[0] <= 1); if (tekan) assert.equal(P.bar.mutu, tekan === 'pas' ? 'sempurna' : 'biasa'); return !!g.goal; };
   for (const jenis of SERANGAN) {
     for (let i = 0; i < 40; i++) assert.ok(coba(jenis, i, 'pas'), `${jenis} ${i} timing sempurna harus gol`);
@@ -497,7 +497,7 @@ test('lari cepat tanpa panah saat bertahan: mengejar pembawa bola di titik temu,
 });
 test('tombol tendang dari dekat memakai kaki yang berganti-ganti; tangan dan kaki bisa disambung', () => {
   const pakai = new Set(); let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 30; i++) { const { g, foe } = duel({ x: 1.3 }); pin(g, foe, { x: 1.3, z: 0 }, 1.6, (k) => ({ ...idle, [i % 2 ? 'fly' : 'punch']: k % 14 === 0, ...(i % 3 === 0 && { fly: k % 28 === 14 }) }), rnd); for (const e of g.events) if (e.type === 'punch') pakai.add(e.jurus); }
+  for (let i = 0; i < 90; i++) { const { g, foe } = duel({ x: 1.3 }); pin(g, foe, { x: i % 5 ? 1.3 : 0.8, z: 0 }, 1.6, (k) => ({ ...idle, [i % 2 ? 'fly' : 'punch']: k % 14 === 0, ...(i % 3 === 0 && { fly: k % 28 === 14 }) }), rnd); for (const e of g.events) if (e.type === 'punch') pakai.add(e.jurus); }
   for (const j of ['jab', 'badan', 'siku', 'overhand', 'betis', 'depan', 'sabit', 'putar', 'lutut']) assert.ok(pakai.has(j), `${j} tidak pernah keluar: ${[...pakai]}`);
 });
 test('rainbow flick: bola naik melewati kepala lalu turun lagi di kaki, dan tidak bisa direbut selagi tinggi', () => {
@@ -535,8 +535,8 @@ test('babak: turun minum, babak kedua dimulai tim yang tadi tidak kickoff, lalu 
 });
 
 // ---- kampung, status, gerak tipu, legenda ----
-test('enam kampung, enam jurus berbeda; tiap regu 16 orang dengan status 25..94 dan kartu dari status kecilnya', () => {
-  assert.equal(KAMPUNG.length, 6); assert.deepEqual(KAMPUNG.map((d) => d.jurus).sort(), Object.keys(PAMUNGKAS).sort());
+test('enam kampung, enam jurus utama berbeda dan tiga jurus kedua; tiap regu 16 orang dengan status 25..94 dan kartu dari status kecilnya', () => {
+  assert.equal(KAMPUNG.length, 6); assert.deepEqual([...new Set(KAMPUNG.flatMap((d) => [d.jurus, d.jurus2]))].sort(), Object.keys(PAMUNGKAS).sort()); assert.equal(new Set(KAMPUNG.map((d) => d.jurus)).size, 6); assert.ok(KAMPUNG.every((d) => PAMUNGKAS[d.jurus2].kedua));
   KAMPUNG.forEach((d, k) => {
     const r = regu(k); assert.equal(new Set(r.map((p) => p.nama)).size, 16, d.desa); assert.ok(FORMASI[d.formasi]);
     for (const p of r) {
@@ -594,9 +594,96 @@ test('menerima bola: tinggi dan arah bola menentukan bagian badan, dan bola yang
   const [rendah, jauh] = coba({}), [dada] = coba({ y: 1.35, vy: 2.2, vx: -13 }), [kepala] = coba({ y: 1.9, vy: 2.3, vx: -14 }); assert.ok(['trap', 'sol', 'buka', 'luarkaki', 'jemput'].includes(rendah), rendah); assert.ok(jauh < 1.6, `${jauh}`); assert.ok(['chest', 'thigh', 'kura', 'kepala'].includes(dada), dada); assert.ok(['kepala', 'chest'].includes(kepala), kepala); assert.notEqual(rendah, dada);
 });
 
+test('sentuhan pertama: bola setinggi dada saat bebas, bola di samping, bola pantul, dan saat ditempel memakai gerakan berbeda', () => {
+  const pilih = (bola, penjaga = 30) => { const g = scene({ 9: { x: 0, z: 0, dx: 1, dz: 0 }, 13: { x: -penjaga, z: 0 } }, { x: 8, z: 0 }), p = g.players[9]; p.mau = null; return teknik(g, p, { x: 0.5, y: 0.11, z: 0, vx: -9, vy: 0, vz: 0, ...bola }); };
+  assert.equal(pilih({ y: 0.7, z: 0.5 }), 'kuraloncat'); assert.equal(pilih({ y: 0.7 }), 'thigh'); assert.equal(pilih({ y: 0.25, vy: -4 }), 'jepit'); assert.equal(pilih({}, 1.2), 'gesek'); assert.ok(['trap', 'sol'].includes(pilih({})));
+  for (const jenis of ['dadaloncat', 'kuraloncat', 'gesek', 'jepit']) assert.ok(TERIMA[jenis], jenis);
+});
+test('memegang bola: kiper memantulkan atau menunjuk sebelum membagikan, dan bolanya tidak tertahan lama', () => {
+  const g = scene({ 11: { x: 45, z: 0 }, 15: { x: 24, z: 6 }, 20: { x: 0, z: 0 } }, { x: 45, z: 0 }), k = g.players[11]; gain(g, k); assert.ok(k.hold); const gerak = new Set(); let t = 0; for (; g.owner === k && t < 6; t += DT) { step(g, { x: 0, z: 0 }, DT, () => 0.5); gerak.add(k.action); }
+  assert.ok(gerak.has('kpantul') || gerak.has('ktunjuk'), [...gerak].join()); assert.ok(t > 1.4 && t < 4.5, `${t}`);
+});
+test('umpan silang: dari sayap dekat gawang lawan tombol lambung mengirim bola ke kotak penalti', () => {
+  const g = scene({ 7: { x: 43, z: 27, dx: 1, dz: 0 }, 9: { x: 38, z: 2 }, 10: { x: 36, z: -4 } }, { x: 43.5, z: 27 }); g.me = g.kendali[0].me = 7; gain(g, g.players[7]); g.players[7].held = 1; step(g, { x: 0, z: 0, lob: 0.5 }, DT, () => 0.5); let e, dekat = 99;
+  for (let i = 0; i < 180; i++) { step(g, { x: 0, z: 0 }, DT, () => 0.5); e ||= g.events.find((k) => k.type === 'silang'); if (e) dekat = Math.min(dekat, Math.hypot(HALF_X - 9 - g.ball.x, g.ball.z)); }
+  assert.ok(e, 'umpan silang tercatat'); assert.ok(dekat < 9, `bola melewati depan gawang ${dekat}`);
+});
 test('langkah 0 detik tidak mengubah apa pun', () => {
   const g = createGame(); wait(g, 3, { x: 1, z: 0 }, half);
   const before = JSON.stringify([g.ball, g.players.map((p) => [p.x, p.z, p.vx, p.vz, p.dx])]);
   step(g, { x: 1, z: 1, kick: true }, 0, half);
   assert.equal(JSON.stringify([g.ball, g.players.map((p) => [p.x, p.z, p.vx, p.vz, p.dx])]), before);
+});
+
+// ---- darah, tangkisan, sambar, dan tendangan sambil lari ----
+const acakan = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+test('darah berkurang saat dipukul, pulih perlahan, dan habis berarti pingsan sekitar 2 detik lalu bangun lagi', () => {
+  const { g, foe } = duel({ x: 1.1 }); pin(g, foe, { x: 1.1, z: 0 }, 0.4, (i) => ({ ...idle, punch: i === 0 }), calm);
+  assert.ok(foe.darah < 1 && foe.darah > 0.85, `darah ${foe.darah}`); const luka = foe.darah; wait(g, 4); assert.equal(foe.darah, luka); wait(g, 3); assert.ok(foe.darah > luka);
+  foe.darah = 0.02; Object.assign(foe, { move: '', safe: 0, wait: 0 }); Object.assign(g.players[9], { move: '', wait: 0, x: foe.x - 1.1, z: foe.z, dx: 1, dz: 0 }); foe.dx = -1; foe.dz = 0; step(g, { ...idle, punch: true }, DT, calm); assert.ok(until(g, () => foe.pingsan, 0.5));
+  assert.equal(foe.move, 'down'); assert.equal(foe.nyawa, TUNE.nyawa, 'di luar versus tidak ada nyawa yang hilang'); let t = 0; while (foe.pingsan && t < 6) { step(g, idle, DT, calm); t += DT; }
+  assert.ok(t > 1.7 && t < 3, `pingsan ${t}`); assert.ok(foe.darah > 0.99); assert.equal(foe.move, '');
+});
+test('versus: tiga kali pingsan menghabiskan nyawa, lalu cadangan masuk tanpa memakan jatah; kiper tidak kehilangan darah', () => {
+  const g = createGame(0, { versus: true }); g.restart = null; g.players.forEach((p, i) => Object.assign(p, { x: -40 + i * 3, z: 30, move: 'down', moveEnd: 1e9, cooldown: 99 })); const foe = g.players[20], you = g.players[9], num = foe.num, jatah = g.jatah[1]; g.touch = you; Object.assign(g.ball, { x: -30, z: -30 });
+  for (let k = 1; k <= 3; k++) {
+    Object.assign(you, { x: 0, z: 0, dx: 1, dz: 0, move: '', wait: 0, moveEnd: 0 }); Object.assign(foe, { x: 1.1, z: 0, dx: -1, dz: 0, move: '', safe: 0, darah: 0.01, guard: 0 }); g.me = 9; step(g, { ...idle, punch: true }, DT, calm, idle);
+    for (let i = 0; i < 40 && !foe.pingsan; i++) step(g, idle, DT, calm, idle); assert.equal(foe.nyawa, 3 - k); for (let i = 0; i < 400 && foe.pingsan; i++) step(g, idle, DT, calm, idle);
+  }
+  assert.ok(g.events.some((e) => e.type === 'ko')); assert.equal(foe.move, 'ganti'); for (let i = 0; i < 60 * 25 && foe.num === num; i++) step(g, idle, DT, calm, idle);
+  assert.notEqual(foe.num, num); assert.equal(foe.nyawa, 3); assert.equal(g.jatah[1], jatah);
+  const { g: h } = duel({ x: 30 }), kiper = h.players[11]; Object.assign(kiper, { x: 1.1, z: 0, move: '', dx: -1 }); step(h, { ...idle, punch: true }, DT, calm); wait(h, 0.3); assert.equal(kiper.darah, 1);
+});
+test('menangkis: tepat waktu menepis dan membuka uppercut, terlambat tetap menahan sebagian besar; dari belakang tidak tertangkis', () => {
+  const coba = (jeda, hadap) => { const { g, you, foe } = duel({ x: 1.1 }); foe.dx = -1; you.dx = hadap; for (let i = 0; i < jeda; i++) { step(g, { ...idle, tangkis: i % 12 === 0 }, DT, calm); Object.assign(foe, { x: 1.1, z: 0, vx: 0, vz: 0, dx: -1, dz: 0, move: '', think: 9 }); if (hadap < 0) Object.assign(you, { dx: -1, dz: 0 }); }
+    foe.move = 'punch'; foe.jurus = 'hook'; Object.assign(foe, { moveT: JURUS.hook.hit - DT, moveEnd: JURUS.hook.time, struck: false, action: 'hook', target: you }); if (hadap < 0) Object.assign(you, { dx: -1, dz: 0 }); step(g, idle, DT, calm); step(g, idle, DT, calm); return { g, you, foe, e: g.events.find((e) => e.type === 'tangkis') }; };
+  const tepat = coba(6, 1); assert.ok(tepat.e?.tepat); assert.equal(tepat.foe.move, 'stun'); assert.equal(tepat.you.darah, 1); step(tepat.g, { ...idle, punch: true }, DT, calm); assert.ok(UPPER.includes(tepat.you.jurus), tepat.you.jurus);
+  const telat = coba(40, 1); assert.ok(telat.e && !telat.e.tepat); assert.ok(telat.you.darah > 0.95 && telat.you.darah < 1); assert.equal(telat.you.move, 'tangkis');
+  const belakang = coba(40, -1); assert.ok(!belakang.e || belakang.you.dx > 0, 'pukulan dari belakang tidak tertangkis');
+});
+test('membanting dari belakang selalu menjadi sambar: korban tersungkur dan kehilangan banyak darah', () => {
+  const { g, you, foe } = duel({ x: 0.8 }); foe.dx = 1; const cal = () => 0.95; step(g, { ...idle, slam: true }, DT, cal); assert.ok(until(g, () => foe.move === 'dibanting', 0.5, idle, cal)); assert.equal(you.action, 'sambar'); assert.equal(foe.action, 'disambar');
+  let loncat = 0, x = foe.x, z = foe.z; while (foe.move === 'dibanting') { step(g, idle, DT, cal); loncat = Math.max(loncat, Math.hypot(foe.x - x, foe.z - z)); x = foe.x; z = foe.z; } assert.ok(loncat < 0.12, `lompat ${loncat}`);
+  assert.equal(foe.move, 'down'); assert.ok(foe.prone); assert.ok(foe.darah < 0.8, `darah ${foe.darah}`); assert.ok(g.events.some((e) => e.type === 'banting' && e.sambar)); assert.ok(until(g, () => !foe.move && !you.move, 4)); assert.ok(SAMBAR.jatuh < SAMBAR.time);
+});
+test('lari cepat lalu tombol tendang saat bertahan: tiga jurus bergantian dan kena; tanpa lari cepat tetap menyuruh teman menekan', () => {
+  const rnd = acakan(5), kena = {}, coba = {}; let lalu = '';
+  const { g, you, foe } = duel({ x: 3 });
+  for (let i = 0; i < 60; i++) { Object.assign(you, { x: 0, z: 0, dx: 1, dz: 0, vx: 7, vz: 0, move: '', wait: 0 }); Object.assign(foe, { x: 2 + rnd() * 1.4, z: 0.4 * (rnd() - 0.5), dx: -1, dz: 0, vx: 0, vz: 0, move: '', safe: 0, darah: 1, sakit: 0, balas: null, think: 9 }); g.me = 9; g.owner = null; g.events.length = 0;
+    step(g, { x: 1, z: 0, sprint: true, kick: 0.2 }, DT, rnd); assert.equal(you.move, 'fly'); assert.ok(LARI.includes(you.jurus)); assert.notEqual(you.jurus, lalu); lalu = you.jurus; coba[lalu] = (coba[lalu] || 0) + 1; for (let k = 0; k < 80; k++) { if (!foe.move) foe.vx = foe.vz = 0; step(g, idle, DT, rnd); } if (g.events.some((e) => e.type === 'hit')) kena[lalu] = (kena[lalu] || 0) + 1; }
+  for (const n of LARI) assert.ok(kena[n] / coba[n] > 0.6, `${n} kena ${kena[n]}/${coba[n]}`);
+  const b = duel({ x: 3 }); step(b.g, { x: 1, z: 0, kick: 0.2 }, DT, half); assert.notEqual(b.you.move, 'fly');
+});
+
+// ---- mode legenda tanpa henti ----
+const legenda = () => { const g = createGame(0, { tim: [2, 3], legenda: 10 }); g.bebas = true; g.restart = null; g.touch = g.players[g.me]; return g; };
+test('laga tanpa henti: pagar memantulkan bola, tidak ada bola keluar, offside, atau pelanggaran; mode lain tidak berubah', () => {
+  for (const bebas of [true, false]) {
+    const g = legenda(); g.bebas = bebas; for (const p of g.players) Object.assign(p, { x: -20, z: -20 + p.num }); Object.assign(g.ball, { x: 5, y: BALL_R, z: 30, vx: 0, vy: 0, vz: 24 });
+    let pantul = 0; for (let i = 0; i < 40; i++) { step(g, { x: 0, z: 0 }, DT, half); pantul += g.events.splice(0).filter((e) => e.type === 'pantul').length; }
+    assert.equal(!!g.restart, !bebas); assert.equal(pantul > 0, bebas); if (bebas) assert.ok(g.ball.vz < 0 && Math.abs(g.ball.z) < HALF_Z + 3.4);
+  }
+  let seed = 11, gol = 0, terlama = 0, diam = 0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, g = createGame(0, { tim: [0, 1], legenda: 10 }); g.bebas = true;
+  for (let i = 0; i < 60 * 200; i++) { step(g, { x: 1, z: Math.sin(i / 90), sprint: i % 200 < 80, pass: i % 140 === 0, kick: i % 333 === 0 }, DT, rnd); const E = g.events.splice(0); assert.ok(!E.some((e) => ['offside', 'foul', 'out', 'kartu'].includes(e.type))); gol += E.filter((e) => e.type === 'goal').length; diam = !g.owner && !g.goal && !g.restart && !g.pause && Math.hypot(g.ball.vx, g.ball.vz) < 0.3 ? diam + DT : 0; terlama = Math.max(terlama, diam); assert.ok(Number.isFinite(g.ball.x)); }
+  assert.ok(terlama < 6, `bola menganggur ${terlama.toFixed(1)} detik`);
+});
+test('tenaga ekstra, terjangan samping, dan angkat bola lalu voli', () => {
+  const lari = (ekstra) => { const g = legenda(), me = g.players[g.me]; for (const p of g.players) if (p !== me) Object.assign(p, { x: -40, z: -30 + p.num }); Object.assign(me, { x: -20, z: 0, dx: 1, dz: 0 }); Object.assign(g.ball, { x: 40, z: 30, y: BALL_R, vx: 0, vz: 0 }); g.owner = null; for (let i = 0; i < 72; i++) step(g, { x: 1, z: 0, sprint: true, ekstra: ekstra && i === 2 }, DT, half); return [me.x, g.simpan]; };
+  const [a, b] = [lari(true), lari(false)]; assert.ok(a[0] > b[0] + 0.5, `${a[0]} ${b[0]}`); assert.ok(a[1] < 0.2 && b[1] === 1);
+  { const g = legenda(), me = g.players[g.me], q = g.players[20]; for (const p of g.players) if (p !== me && p !== q) Object.assign(p, { x: -40, z: -30 + p.num }); Object.assign(me, { x: 0, z: 0, dx: 1, dz: 0 }); Object.assign(q, { x: 8, z: 0 }); g.owner = q; g.touch = q; g.att = 1; step(g, { x: 0, z: 1, gocek: true }, DT, half); for (let i = 0; i < 16; i++) step(g, { x: 0, z: 1 }, DT, half); assert.ok(me.z > 1.5, `terjang ${me.z}`); assert.equal(me.sergap, null); }
+  let voli = 0, gol = 0; for (let n = 0; n < 30; n++) { let seed = 77 + n * 13; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, g = legenda(), me = g.players[g.me], s = attackDir(0); for (const p of g.players) if (p !== me) Object.assign(p, { x: p.num === 1 && p.team ? s * 51 : -s * 40, z: p.num === 1 && p.team ? 0 : -30 + p.num }); Object.assign(me, { x: s * 34, z: 2, dx: s, dz: 0 }); g.owner = me; g.touch = me; me.held = 1; g.ball.x = me.x + s * 0.6; g.ball.z = 2; step(g, { x: 0, z: 0, angkat: true }, DT, rnd); assert.equal(g.voli, me); for (let i = 0; i < 160; i++) { step(g, { x: 0, z: 0, kick: i === 20, tuju: [s, 0], bidik: { z: 2.6, y: 1.4 } }, DT, rnd); for (const e of g.events.splice(0)) { if (e.type === 'shot' && e.voli) voli++; if (e.type === 'goal') gol++; } } }
+  assert.ok(voli >= 26, `voli ${voli}/30`); assert.ok(gol >= 4 && gol < 26, `gol ${gol}/30`);
+});
+test('bidikan kamera menentukan letak tembakan', () => {
+  for (const [z, y] of [[3, 1.8], [-3, 0.4], [6, 1]]) { let rata = 0, masuk = 0; for (let n = 0; n < 24; n++) { let seed = 5 + n * 31; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, g = legenda(), me = g.players[g.me], s = attackDir(0); for (const p of g.players) if (p !== me) Object.assign(p, { x: -s * 40, z: -30 + p.num }); Object.assign(me, { x: s * 36, z: 0, dx: s, dz: 0 }); g.owner = me; g.touch = me; me.held = 1; g.ball.x = me.x + s * 0.6; g.ball.z = 0; let kena = null; for (let i = 0; i < 90 && kena === null; i++) { step(g, { x: 0, z: 0, ...(i === 0 && { kick: 0.5, tuju: [s, 0], bidik: { z, y } }) }, DT, rnd); if (g.goal) masuk++; if (g.goal || s * g.ball.x > HALF_X) kena = g.ball.z; } rata += kena / 24; } assert.ok(Math.abs(rata - z) < 0.5, `bidik ${z}, kena ${rata.toFixed(2)}`); assert.ok(z === 6 ? masuk < 3 : masuk > 14, `${z}: ${masuk}`); }
+});
+
+test('sundulan terbang: bola rendah di depan gawang disambut dengan menjatuhkan diri', () => {
+  const g = scene({ 9: { x: 44, z: 0, dx: 1, dz: 0 } }, { x: 45.6, z: 0 }), me = g.players[9]; Object.assign(g.ball, { y: 1.35, vx: 0, vy: 0, vz: 0 }); g.since = 1; g.touch = g.players[7]; g.att = 0; step(g, { x: 1, z: 0, kick: 0.5 }, DT, () => 0.5); let e; for (let i = 0; i < 40 && !e; i++) { e = g.events.find((k) => k.type === 'sundul'); step(g, { x: 1, z: 0 }, DT, () => 0.5); }
+  assert.equal(e?.jenis, 'terbang'); assert.ok(g.ball.vx > 8 || g.goal, `laju ${g.ball.vx}`); wait(g, 1.6); assert.equal(me.move, '');
+});
+test('jeda: pukulan dimainkan sampai selesai, lalu sekitar 0,10 detik kemudian baru yang berikutnya', () => {
+  for (const tombol of ['punch', 'fly']) { const { g, you: me, foe } = duel({ x: 1.1 }); foe.safe = 9; const mulai = []; let t = 0, id = -1;
+    for (; t < 3 && mulai.length < 3; t += DT) { step(g, { x: 0, z: 0, [tombol]: true }, DT, calm); foe.x = me.x + 1.1; foe.z = me.z; foe.move = ''; if (me.move && me.actionId !== id && me.jurus) { id = me.actionId; mulai.push([t, JURUS[me.jurus].time]); } }
+    assert.ok(mulai.length >= 2, `${tombol} ${mulai.length}`); const jeda = mulai[1][0] - mulai[0][0] - mulai[0][1]; assert.ok(jeda > 0.07 && jeda < 0.16, `${tombol}: jeda ${jeda}`); }
 });

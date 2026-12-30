@@ -71,7 +71,7 @@ function play(seed) {
     last = g.owner;
     if (g.me !== me) { if (g.me === was && i * DT - at < 0.5) s.flicker++; was = me; me = g.me; at = i * DT; }
     if (g.restart) s.restart++; else if (!g.goal) s.held[g.att]++;
-    still = Math.hypot(ball.x - px, ball.z - pz) < 0.5 ? still + DT : 0;
+    still = g.ricuh ? 0 : Math.hypot(ball.x - px, ball.z - pz) < 0.5 ? still + DT : 0;
     if (!still) { px = ball.x; pz = ball.z; }
     s.still = Math.max(s.still, still);
     if (i % 6 || g.goal) continue;

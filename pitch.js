@@ -1,6 +1,7 @@
 // Lapangan kampung: rumput kering, tanah gundul, dan garis kapur. Letak bagian gundul dihitung sekali
 // di sini (dustAt) lalu disimpan sebagai peta, jadi shader, helai rumput, dan debu memakai data yang sama.
 import * as THREE from 'three';
+import { RINGAN } from './ringan.js';
 import { HALF_X, HALF_Z, BOX_X, BOX_Z, SIX_X, SIX_Z, SPOT, CIRCLE } from './game.js';
 
 const dadu = (() => { let s = 77; return Float32Array.from({ length: 65536 }, () => (s = (s * 16807) % 2147483647) / 2147483647); })();
@@ -64,12 +65,13 @@ const PUDDLES = [[-53.9, -36.0, 1.0], [31, -35.9, 0.8], [55, 13, 0.9], [-54.9, 2
 // Bayangan benda diam (rumah, pohon, pagar): dipanggang sekali oleh kampung.js, lalu dibaca semua bahan di sini.
 export const DIAM = { bayangDiam: { value: null }, matriksDiam: { value: new THREE.Matrix4() } };
 export function kenaBayang(s) {
+  if (RINGAN) s.fragmentShader = `#define TEDUH\n${s.fragmentShader}`;
   Object.assign(s.uniforms, DIAM);
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 matriksDiam; varying vec3 vDiam;')
     .replace('#include <project_vertex>', '#include <project_vertex>\nvDiam = (matriksDiam * modelMatrix * vec4(transformed + objectNormal * .07, 1.)).xyz;');
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       uniform sampler2DShadow bayangDiam; varying vec3 vDiam;
-      float teduhDiam(){ if (abs(vDiam.x - .5) > .498 || abs(vDiam.y - .5) > .498) return 1.; vec2 t = .75 / vec2(textureSize(bayangDiam, 0)); return .25 * (texture(bayangDiam, vDiam + vec3(-t.x, -t.y * .4, 0.)) + texture(bayangDiam, vDiam + vec3(t.x * .4, -t.y, 0.)) + texture(bayangDiam, vDiam + vec3(t.x, t.y * .4, 0.)) + texture(bayangDiam, vDiam + vec3(-t.x * .4, t.y, 0.))); }`)
+      float teduhDiam(){ if (abs(vDiam.x - .5) > .498 || abs(vDiam.y - .5) > .498) return 1.; ${RINGAN ? 'return texture(bayangDiam, vDiam);' : ''} vec2 t = .75 / vec2(textureSize(bayangDiam, 0)); return .25 * (texture(bayangDiam, vDiam + vec3(-t.x, -t.y * .4, 0.)) + texture(bayangDiam, vDiam + vec3(t.x * .4, -t.y, 0.)) + texture(bayangDiam, vDiam + vec3(t.x, t.y * .4, 0.)) + texture(bayangDiam, vDiam + vec3(-t.x * .4, t.y, 0.))); }`)
     .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('? getShadow( directionalShadowMap[ i ]', '? teduhDiam() * getShadow( directionalShadowMap[ i ]'));
 }
 
@@ -110,7 +112,7 @@ const patch = (m, fn) => { m.onBeforeCompile = (s) => { Object.assign(s.uniforms
 // color & normal: { rumput, tanah }. Tekstur *_nh menyimpan normal di RG dan ketinggian di B.
 export function createPitch(color, normal, anisotropy) {
   color.rumput.colorSpace = color.tanah.colorSpace = THREE.SRGBColorSpace;
-  for (const t of [color.rumput, color.tanah, normal.rumput, normal.tanah]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = anisotropy; }
+  for (const t of [color.rumput, color.tanah, normal.rumput, normal.tanah]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = t === color.rumput ? Math.min(anisotropy, 8) : 4; }
   const mat = patch(new THREE.MeshStandardMaterial({ name: 'tanah', roughness: 0.93, envMapIntensity: 0.5 }), (s) => {
     Object.assign(s.uniforms, { rumputC: { value: color.rumput }, tanahC: { value: color.tanah }, rumputN: { value: normal.rumput }, tanahN: { value: normal.tanah } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 pw;').replace('#include <begin_vertex>', '#include <begin_vertex>\npw = position.xz;');
