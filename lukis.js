@@ -4,7 +4,7 @@ import * as THREE from 'three';
 let bibit = 5;
 export const acak = (a = 1, b = 0) => b + ((bibit = (bibit * 16807) % 2147483647) / 2147483647) * (a - b);
 // Petak atlas (satuan 256 px): x, y, lebar, tinggi. Harus sama dengan PETAK di blender/kampung.py
-const PETAK = {
+export const PETAK = {
   bambu: [0, 0, 1, 2], cat: [1, 0, 1, 2], papan: [2, 0, 2, 2], genteng: [4, 0, 2, 2], tembok: [6, 0, 2, 2], daun: [0, 2, 2, 2], pisang: [2, 2, 1, 2], bilah: [3, 2, 1, 1], liar: [3, 3, 1, 1],
   pintu: [4, 2, 1, 2], jendela: [5, 2, 1, 1], seng: [5, 3, 1, 1], terpal: [6, 2, 2, 2], kelapa: [0, 4, 1, 1], kulit: [1, 4, 1, 1], polos: [2, 4, 1, 1], beton: [3, 4, 1, 1], roda: [4, 4, 1, 1], mesin: [5, 4, 1, 1],
   jajan: [6, 4, 2, 1], jemuran: [0, 5, 2, 1], kering: [2, 5, 1, 1], anyam: [3, 5, 1, 1], etalase: [4, 5, 2, 1], toples: [6, 5, 1, 1], kardus: [7, 5, 1, 1],
@@ -136,16 +136,17 @@ const PAPAN = [ // papan tripleks bercat hijau: judul, lalu baris-baris berkolom
   ['JADWAL SORE INI', [0.06, 0.24], [['JAM', 'TANDING'], ['14.00', 'IBU PKK  x  IBU ARISAN'], ['15.30', 'KAMPUNG KITA  x  SEBELAH'], ['17.00', 'BAGI HADIAH KAMBING'], ['19.30', 'DANGDUTAN SAMPAI SUBUH']]],
 ];
 export const SPANDUK = [[0, 0, 2048, 330], ...ISI.map((_, i) => [(i % 2) * 1024, 330 + (i >> 1) * 150, 1024, 150]), ...PAPAN.map((_, i) => [i * 1024, 2280, 1024, 500])], SPANDUK_UKURAN = [2048, 2780];
-export function spanduk(anisotropy) {
+export function spanduk(anisotropy, tema = {}) {
   const c = document.createElement('canvas'); [c.width, c.height] = SPANDUK_UKURAN; const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
   const F = 'Impact, "Arial Narrow Bold", "Arial Black", system-ui, sans-serif';
   const tulis = (s, x, y, px, isi, tepi, maks, t = 0.16) => { g.font = `900 ${px}px ${F}`; g.lineJoin = 'round'; g.lineWidth = px * t; g.strokeStyle = 'rgba(0,0,0,.35)'; g.strokeText(s, x + px * 0.05, y + px * 0.07, maks); g.strokeStyle = tepi; g.strokeText(s, x, y, maks); g.fillStyle = isi; g.fillText(s, x, y, maks); };
   const latar = (x, y, w, h, a, b) => { const l = g.createLinearGradient(0, y, 0, y + h); l.addColorStop(0, a); l.addColorStop(1, b); g.fillStyle = l; g.fillRect(x, y, w, h); };
   const bola = (x, y, r) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.lineWidth = r * 0.06; g.strokeStyle = g.fillStyle = '#16181c'; g.stroke(); const s = (cx, cy, q, o) => { g.beginPath(); for (let i = 0; i < 5; i++) g.lineTo(cx + Math.cos(o + i * 1.2566) * q, cy + Math.sin(o + i * 1.2566) * q); g.closePath(); g.fill(); }; g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip(); s(x, y, r * 0.36, -1.57); for (let i = 0; i < 5; i++) { const a = -1.57 + i * 1.2566; s(x + Math.cos(a) * r * 0.98, y + Math.sin(a) * r * 0.98, r * 0.36, a + 3.1416); g.beginPath(); g.moveTo(x + Math.cos(a) * r * 0.3, y + Math.sin(a) * r * 0.3); g.lineTo(x + Math.cos(a) * r * 0.7, y + Math.sin(a) * r * 0.7); g.stroke(); } g.restore(); };
   // Spanduk utama
-  latar(0, 0, 2048, 330, '#e31b23', '#b00d14'); g.fillStyle = '#f7f3e8'; g.fillRect(0, 264, 2048, 66); g.fillStyle = '#ffd21f'; g.fillRect(0, 256, 2048, 9);
-  tulis('TURNAMEN SEPAK BOLA ANTAR KAMPUNG', 1024, 74, 108, '#fff', '#5a0508', 1520); tulis('KADES CUP 2026', 1024, 188, 112, '#ffd21f', '#7a0a0e', 900); g.fillStyle = '#7a0a0e'; g.font = `700 42px ${F}`; g.fillText('LAPANGAN DESA KARANGSENJA   ·   SETIAP SORE   ·   PIALA BERGILIR + 2 EKOR KAMBING', 1024, 299, 1900); bola(132, 128, 96); bola(1916, 128, 96);
+  const S = tema.spanduk ?? { atas: ['#e31b23', '#b00d14'], judul: 'TURNAMEN SEPAK BOLA ANTAR KAMPUNG', piala: 'KADES CUP 2026', kaki: 'LAPANGAN DESA KARANGSENJA   ·   SETIAP SORE   ·   PIALA BERGILIR + 2 EKOR KAMBING' }; latar(0, 0, 2048, 330, ...S.atas); g.fillStyle = '#f7f3e8'; g.fillRect(0, 264, 2048, 66); g.fillStyle = '#ffd21f'; g.fillRect(0, 256, 2048, 9);
+  tulis(S.judul, 1024, 74, 108, '#fff', '#5a0508', 1520); tulis(S.piala, 1024, 188, 112, '#ffd21f', '#7a0a0e', 900); g.fillStyle = '#7a0a0e'; g.font = `700 42px ${F}`; g.fillText(S.kaki, 1024, 299, 1900); bola(132, 128, 96); bola(1916, 128, 96);
   ISI.forEach(([a, b, isi, tepi, besar, kecil], i) => {
+    [besar, kecil] = tema.iklan?.[i] ?? [besar, kecil];
     const [x, y, w, h] = SPANDUK[i + 1]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); latar(x, y, w, h, a, b); g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.moveTo(x, y + h); g.quadraticCurveTo(x + w * 0.5, y + h * 0.3, x + w, y + h); g.fill();
     g.strokeStyle = isi; g.lineWidth = 4; g.strokeRect(x + 9, y + 9, w - 18, h - 18); tulis(besar, x + w / 2, y + 56, 72, isi, tepi, w - 70, 0.12); g.fillStyle = isi; g.font = `700 30px ${F}`; g.fillText(kecil, x + w / 2, y + 119, w - 120); g.restore();
   });

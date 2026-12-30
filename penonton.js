@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RINGAN } from './ringan.js';
 import { HALF_X, attackDir } from './game.js';
 import { DIAM as TEDUH } from './pitch.js';
+import { ARENA } from './arena.js';
 import { TRIBUN, POHON_PANJAT } from './kampung.js';
 import ATLAS from './penonton.json';
 
@@ -15,8 +16,6 @@ const KAUS = ['#e9e4d8', '#22242b', '#7c1f22', '#d9a21f', '#3f5a78', '#c9632a', 
 const BERWARNA = { [MOTOR]: ['#a3161a', '#1d3f8f', '#1a1c20', '#0f6b52'] };
 for (const id of [0, 1, 6, 20, 21, 22, 24, 26]) BERWARNA[id] = KAUS;
 for (const id of [14, 16, 17, 18, 19, 23, 27]) BERWARNA[id] = GAMIS;
-const MATAHARI = new THREE.Vector3(-18, 17, 16);
-const TERANG = 1; // atlas sudah disinari matahari 3,3 dan langit di Blender; ubah ini kalau cahaya adegan berubah
 
 function susun() { // letak tetap: acak berbiji, supaya kerumunan selalu sama
   let s = 20250817; const acak = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -101,13 +100,13 @@ const FRAG = /* glsl */`
 uniform sampler2D map; varying vec2 vA, vB; flat varying vec4 vKotakA, vKotakB; flat varying float vCampur; varying vec3 vWarna;
 vec4 ambil(vec2 p, vec4 k, float bias) { vec4 c = texture2D(map, p / ${ATLAS.ukuran}., bias); c.a *= step(k.x, p.x) * step(p.x, k.z) * step(k.y, p.y) * step(p.y, k.w); return c; }`;
 
-export function createPenonton(map) {
+export function createPenonton(map, tema = ARENA[0]) { // atlas sudah disinari matahari siang di Blender; tema.warga menyesuaikannya dengan cahaya arena
   const { semua, jauh } = susun(), root = new THREE.Group(), n = ATLAS.pose.length;
   const data = new Float32Array(n * 8 * 4); // tiap pose dua texel: kotak (x0, y0, x1, y1), lalu letak pijakan
   ATLAS.pose.forEach((p, j) => p.forEach(([x, y, w, h, jangkar], i) => data.set([x, y, x + w, y + h, jangkar], (j * 8 + i * 2) * 4)));
   const tabel = new THREE.DataTexture(data, 8, n, THREE.RGBAFormat, THREE.FloatType); tabel.needsUpdate = true;
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
-  const uniforms = { map: { value: map }, tabel: { value: tabel }, waktu: { value: 0 }, sorak: { value: [0, 1].map((t) => new THREE.Vector4(0.06, 0.06, 9, t ? -HALF_X : HALF_X)) }, terang: { value: TERANG }, matahari: { value: MATAHARI }, ...TEDUH };
+  const uniforms = { map: { value: map }, tabel: { value: tabel }, waktu: { value: 0 }, sorak: { value: [0, 1].map((t) => new THREE.Vector4(0.06, 0.06, 9, t ? -HALF_X : HALF_X)) }, terang: { value: new THREE.Vector3(...tema.warga) }, matahari: { value: new THREE.Vector3(...tema.matahari) }, ...TEDUH };
   const atribut = ['tempat', 'info', 'warna'].map((nama, k) => [nama, new THREE.InstancedBufferAttribute(new Float32Array(semua.flatMap((o) => o[k])), 4)]);
   const buat = (lapis, material) => {
     const g = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1, 1, lapis).translate(0.5, 0.5, 0)); atribut.forEach(([nama, a]) => g.setAttribute(nama, a));
@@ -132,7 +131,7 @@ export function createPenonton(map) {
         #include <fog_vertex>
       }`.replace('void main', 'varying vec3 vTeduh;\n      void main'),
     fragmentShader: /* glsl */`#include <common>\n#include <fog_pars_fragment>\n${FRAG}
-      uniform float terang; varying vec3 vTeduh;
+      uniform vec3 terang; varying vec3 vTeduh;
       // Kain hijau kunci diganti warna baju. Kroma WebP setengah resolusi, jadi hijaunya merembes ke kulit di sebelahnya: hijau yang melebihi rona kulit dipangkas.
       vec3 celup(vec3 c) { if (vWarna.r <= 0.) return c; float k = max(c.g - max(c.r, c.b), 0.); c.g = min(c.g, (c.r + c.b) * .52); return c + k * vWarna * vec3(1.18, 1., .84); }
       void main() {

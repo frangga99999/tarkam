@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#141210">
   <title>The Liga Bakuhantam</title>
   <link rel="stylesheet" href="/gaya.css">
+  <link rel="stylesheet" href="/menu.css">
 </head>
 <body>
   <div id="hud">
@@ -15,8 +16,12 @@
     <button id="lagi" type="button" hidden>Main lagi (Enter)</button>
     <div id="toa"><b>TOA</b><span aria-live="polite"></span></div>
     <div id="pemain"><span id="nilai"></span><b id="nama"></b><label><span>Lari</span><progress id="tenaga" max="1" value="1"></progress></label><label><span>Stamina</span><progress id="stamina" max="1" value="1"></progress></label><label><span>Darah</span><progress id="kondisi" max="1" value="1"></progress></label><span id="nyawa" role="img" hidden></span><p id="tugas" hidden></p></div>
-    <div id="ki"><label><span id="jurus"></span><progress id="kikita" max="1" value="0"></progress></label><label><span id="jurusLawan"></span><progress id="kilawan" max="1" value="0"></progress></label><label><span id="jurus2"></span><progress id="kikedua" max="1" value="0"></progress></label><div id="siap"><kbd id="tombolJurus">Enter</kbd>Lepas jurus, lalu <kbd>Enter</kbd>lagi saat garis di tengah</div></div>
-    <button id="buka" type="button" aria-label="Taktik dan pengaturan"><span>Taktik (Esc)</span></button>
+    <div id="ki">
+      <div class="satu"><kbd>Enter</kbd><p><small>Jurus utama</small><b id="jurus"></b></p><progress id="kikita" max="1" value="0" aria-label="Tenaga jurus utama"></progress></div>
+      <div class="dua"><kbd>H</kbd><p><small>Jurus kedua</small><b id="jurus2"></b></p><progress id="kikedua" max="1" value="0" aria-label="Tenaga jurus kedua"></progress></div>
+      <p class="musuh"><span id="jurusLawan"></span><progress id="kilawan" max="1" value="0" aria-label="Tenaga jurus lawan"></progress></p>
+    </div>
+    <button id="buka" type="button" aria-label="Menu laga: taktik, kamera, ulangi, keluar"><span>Menu (Esc)</span></button>
     <button id="penuh" class="penuhkan" type="button"></button>
     <div id="laju" aria-hidden="true"></div>
     <div id="power" aria-hidden="true"><i></i></div>
@@ -26,39 +31,14 @@
     <p id="tunggu" role="status" hidden></p>
   </div>
   <dialog id="menu" aria-labelledby="judul">
-    <h2 id="judul">Taktik</h2>
-    <form id="taktik" method="dialog">
-      <label>Formasi<select name="formasi"></select></label>
-      <label>Menyerang<select name="serang"><option value="sabar">Sabar, kuasai bola</option><option value="seimbang">Seimbang</option><option value="langsung">Langsung ke depan</option></select></label>
-      <label>Bertahan<select name="tahan"><option value="rendah">Blok rendah</option><option value="seimbang">Seimbang</option><option value="tinggi">Menekan tinggi</option></select></label>
-      <h3>Pergantian pemain</h3>
-      <label>Keluar<select id="keluar"></select></label>
-      <label>Masuk<select id="masuk"></select></label>
-      <div id="banding"></div>
-      <button id="tukar" type="button">Ganti pemain ini</button>
-      <p id="jatah"></p><ul id="cadangan"></ul>
-      <h3>Kamera</h3>
-      <label>Jarak kamera<input id="jarak" type="range" step="0.01"></label>
-      <label hidden>Kamera legenda<select id="kamera"></select></label>
-      <label id="barisTetikus">Mouse dan trackpad<span><input id="tetikus" type="checkbox"> Klik lapangan, lalu pemain berlari ke penunjuk. Klik: oper atau pukul. Klik kanan / dua jari: tendang atau tekel. Option/Alt + klik: lambung. Gulir: jarak kamera. Panah mengambil alih lagi.</span></label>
-      <label>Ultra ringan<span><input id="ringan" type="checkbox"> Grafis paling hemat, otomatis menyala di HP dan tablet <em id="ringanCatatan" hidden>Berlaku setelah halaman dimuat ulang.</em></span></label>
-      <label hidden>Laga tanpa henti<span><input id="bebas" type="checkbox"> Tanpa offside, pelanggaran, dan bola keluar; pagar memantulkan bola</span></label>
-      <p>Roda mouse atau geser dua jari juga mengubah jarak kamera saat bermain.</p>
-      <h3>Suara</h3>
-      <label>Penonton<input id="s-warga" type="range" min="0" max="1" step="0.05"></label>
-      <label>Lapangan<input id="s-lapangan" type="range" min="0" max="1" step="0.05"></label>
-      <label>Komentator<input id="s-komentar" type="range" min="0" max="1" step="0.05"></label>
-      <label>Matikan suara (M)<input id="s-senyap" type="checkbox"></label>
-      <h3>Kontrol sentuh</h3>
-      <button id="aturKontrol" type="button">Atur letak dan ukuran tombol</button>
-      <button id="tutup">Lanjut main</button>
-    </form>
+    <header><h2 id="judul">Menu laga</h2><nav id="tabMenu" role="tablist" aria-label="Bagian menu"></nav><button id="tutup" class="tbl" type="button">Lanjut main <kbd>Esc</kbd></button></header>
+    <div id="isiMenu" tabindex="-1"></div>
   </dialog>
   <dialog id="pilih" aria-labelledby="ajakan">
     <form>
       <header><h1 id="ajakan">The Liga Bakuhantam</h1><ol></ol><button id="penuhPilih" class="penuhkan" type="button"></button></header>
       <div id="isi"></div>
-      <footer><button id="kembali" type="button">Kembali</button><button id="lanjut">Lanjut</button></footer>
+      <footer><button id="kembali" class="tbl gelap" type="button">Kembali</button><button id="lanjut" class="tbl">Lanjut</button></footer>
     </form>
   </dialog>
   <div id="loading"><b>The Liga Bakuhantam</b><p>Menyiapkan lapangan</p><progress id="bar" max="1" value="0" aria-label="Memuat aset"></progress></div>

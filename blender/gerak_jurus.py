@@ -123,4 +123,5 @@ exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gerak_bangki
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gerak_dewa.py')).read())      # jurus kedua, kartu, amukan penonton, menerima dan memegang bola
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gerak_silat.py')).read())      # menangkis, uppercut, bantingan sambar, tendangan sambil lari
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gerak_udara.py')).read())      # umpan silang dan sundulan
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gerak_tembak.py')).read())      # cara menyentuh bola saat menembak, salto, sundulan tambahan
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gerak_diam.py')).read())      # berdiri menunggu dan selingannya

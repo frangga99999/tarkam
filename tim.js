@@ -105,6 +105,7 @@ export function naikkan(p, naik) {
 }
 
 // Kartu satu pemain. s: status kecil (dan enam status kiper) dipusatkan pada 0 = 70 dan dibagi 30: itulah yang dibaca aturan permainan.
+const orangKidal = (id, num) => num === 3 || num === 11 || acak(id * 9.7 + 4) < 0.16; // bek kiri dan sayap kiri kidal, selebihnya sesekali
 const kartu = new Map();
 export function pemainAsli(k, num) {
   const id = k * 16 + num; if (kartu.has(id)) return kartu.get(id);
@@ -118,6 +119,7 @@ export function pemainAsli(k, num) {
     k, num, nama: orang[0], tinggi: orang[1], posisi: pos, bintang, kecil, kiper, kartu: kartuKiper ? kiper : enam,
     nilai: kartuKiper ? Math.round(kiper.DIV * 0.22 + kiper.HAN * 0.2 + kiper.KIC * 0.06 + kiper.REF * 0.24 + kiper.SPD * 0.04 + kiper.POS * 0.24) : Math.round(Object.values(enam).reduce((a, v, i) => a + v * w[i], 0)),
     dribel: bintang ? T.bintang[1] : GAYA_POSISI[pos][Math.floor(acak(id * 3.1) * GAYA_POSISI[pos].length)],
+    kaki: orangKidal(id, num) ? -1 : 1, lemah: Math.round((0.15 + 0.7 * acak(id * 5.3 + 2) + (bintang ? 0.15 : 0)) * 5) / 5, // kaki terkuat (1 kanan, -1 kiri) dan mutu kaki satunya
     laju: beda >= 8 && orang[1] < 1.77 ? 'meledak' : beda <= -8 && orang[1] > 1.77 ? 'panjang' : 'rata', // cara berakselerasi
     s: Object.fromEntries([...Object.entries(kecil), ...Object.entries(kiper)].map(([n, v]) => [n, (v - 70) / 30])),
   };

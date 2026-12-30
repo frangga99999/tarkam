@@ -4,7 +4,7 @@ const ARAH = { ArrowUp: 'n', KeyW: 'n', ArrowDown: 's', KeyS: 's', ArrowLeft: 'w
 const LAWAN = { n: 's', s: 'n', w: 'e', e: 'w' };
 // Tombol bertenaga: makin lama ditahan makin kuat, dimainkan saat dilepas. Ketukan singkat = tenaga otomatis.
 const TENAGA = { Space: 'kick', KeyV: 'kick', KeyF: 'curl', KeyG: 'drive', KeyC: 'pass', KeyL: 'pass', KeyB: 'lob', KeyI: 'lob', KeyE: 'through', KeyU: 'through' };
-const AKSI = { KeyJ: 'tackle', KeyZ: 'tackle', KeyK: 'punch', KeyX: 'punch', KeyR: 'fly', KeyO: 'fly', KeyY: 'slam', KeyP: 'slam', KeyQ: 'gocek', KeyT: 'gocek', Digit2: 'gocek', Digit1: 'pelangi', Digit3: 'jurus2', KeyH: 'jurus2', Digit4: 'tangkis', Digit5: 'angkat' }; // Enter: jurus milik kampung Anda. Digit2: Command+Q dan Command+T milik browser, jadi gerak tipu sambil lari cepat butuh tombol lain
+const AKSI = { KeyJ: 'tackle', KeyZ: 'tackle', KeyK: 'punch', KeyX: 'punch', KeyR: 'fly', KeyO: 'fly', KeyY: 'slam', KeyP: 'slam', KeyQ: 'gocek', Digit2: 'gocek', Digit1: 'pelangi', Digit3: 'jurus2', KeyH: 'jurus2', Digit4: 'tangkis', Digit5: 'angkat' }; // Enter: jurus milik kampung Anda. Digit2: Command+Q dan Command+T milik browser, jadi gerak tipu sambil lari cepat butuh tombol lain
 export const KETUK = 140, PENUH = 900; // milidetik: batas ketukan, dan lama menahan sampai tenaga penuh
 const DUA = 340; // milidetik antara dua tekanan lari cepat
 const LEWAT = 450; // ditahan selama ini sesudah penuh: dimainkan sendiri
@@ -47,6 +47,7 @@ export function createInput(mac) {
       if (TENAGA[code]) {
         if (repeat) { if (charge?.code === code) { if (!charge.repeat) delay = Math.min(900, now - charge.down); Object.assign(charge, { seen: now, repeat: true }); } return true; }
         quiet();
+        if (code === 'Space' || code === 'KeyV' || code === 'KeyF' || code === 'KeyG') press.lagi = true; // ditekan lagi saat kaki mengayun = tembakan rendah
         charge = { code, type: TENAGA[code], down: now, seen: now, repeat: false, pasti, unsure: sprint && !trusted && !pasti };
         if (charge.type === 'pass') press.ganti = true; // tanpa bola, tombol oper langsung memindahkan kendali
         return true;

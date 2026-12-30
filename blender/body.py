@@ -22,11 +22,11 @@ def finger(base, turn, bones, curl):
     return p
 CURL = (.12, .20, .12)
 FINGER = dict(  # sendi (kerangka tangan) dan jari-jari penampang di tiap sendi
-    thumb=(np.array([(.018, -.0180, .0090), (.0500, -.0430, .0220), (.0780, -.0590, .0300), (.1030, -.0690, .0345)]), (.0150, .0118, .0106, .0080)),
-    index=(finger((.0900, -.0290, .0010), -.13, (.0430, .0250, .0215), CURL), (.0101, .0090, .0079, .0062)),
-    middle=(finger((.0945, -.0095, -.0020), -.03, (.0480, .0290, .0225), CURL), (.0102, .0092, .0081, .0064)),
-    ring=(finger((.0890, .0100, -.0010), .08, (.0445, .0270, .0220), CURL), (.0097, .0086, .0077, .0061)),
-    pinky=(finger((.0795, .0285, .0030), .21, (.0340, .0200, .0190), CURL), (.0088, .0076, .0068, .0053)))
+    thumb=(np.array([(.018, -.0200, .0090), (.0500, -.0470, .0220), (.0780, -.0640, .0300), (.1030, -.0745, .0345)]), (.0171, .0135, .0121, .0091)),
+    index=(finger((.0900, -.0325, .0010), -.13, (.0430, .0250, .0215), CURL), (.0115, .0103, .0090, .0071)),
+    middle=(finger((.0945, -.0108, -.0020), -.03, (.0480, .0290, .0225), CURL), (.0116, .0105, .0092, .0073)),
+    ring=(finger((.0890, .0113, -.0010), .08, (.0445, .0270, .0220), CURL), (.0111, .0098, .0088, .0070)),
+    pinky=(finger((.0795, .0322, .0030), .21, (.0340, .0200, .0190), CURL), (.0100, .0087, .0078, .0060)))
 for _n, (_p, _) in FINGER.items(): A.update({f'{_n}{i + 1}': (A['wrist'] + np.asarray(q, np.float32) @ HAND).astype(np.float32) for i, q in enumerate(_p)})
 
 def noise(P, scale, seed): return lerp_noise(P * np.array(scale, np.float32) + 7.3, seed).astype(np.float32)
@@ -178,12 +178,13 @@ def forearm(P, Q):
     return smin(d, ell(Q, (-.012, .0205, -.0115), (.0095, .0075, .0075)), .012)                    # tonjolan pergelangan sisi kelingking
 def arms():
     v = Limb((-.405, -.092, -.074), (.208, .086, .074), .00105); P, Q = v.P, v.P0; a, b, c = Q[..., 0], Q[..., 1], Q[..., 2]
-    v.add(upper_arm(P), 0); v.add(forearm(P, Q), .026)
+    # Tebal otot: ditambah dari luar supaya bentuk dan uratnya tetap. Lengan bawah paling berisi di dekat siku, pergelangan bertambah sedikit.
+    v.add(upper_arm(P) - .0090, 0); v.add(forearm(P, Q) - np.interp(a, [-.302, -.254, -.212, -.170, -.120, -.070, -.030, 0, .034], [.0090, .0092, .0096, .0092, .0078, .0056, .0042, .0036, .0024]).astype(np.float32), .026)
     # telapak: empat tulang telapak, bantalan pangkal jempol dan kelingking, bantalan di pangkal jari
     palm = np.full(a.shape, 1., np.float32); joint = {n: [np.asarray(q, np.float32) for q in p] for n, (p, _) in FINGER.items()}
-    for n, y in (('index', -.0125), ('middle', -.0045), ('ring', .0040), ('pinky', .0120)): palm = smin(palm, cone(Q, (.004, y, .000), joint[n][0] + (0, 0, .0010), .0135, .0108), .011)
-    palm = smin(palm, ell(Q, (.0400, -.0200, .0125), (.0310, .0165, .0125), [[.86, .51, 0], [-.51, .86, 0], [0, 0, 1]]), .012)
-    palm = smin(palm, ell(Q, (.0420, .0200, .0100), (.0330, .0135, .0120)), .012); palm = smin(palm, ell(Q, (.0790, .0010, .0072), (.0110, .0340, .0085)), .010)
+    for n, y in (('index', -.0142), ('middle', -.0050), ('ring', .0046), ('pinky', .0138)): palm = smin(palm, cone(Q, (.004, y, .000), joint[n][0] + (0, 0, .0010), .0156, .0124), .012)
+    palm = smin(palm, ell(Q, (.0400, -.0222, .0136), (.0325, .0188, .0144), [[.86, .51, 0], [-.51, .86, 0], [0, 0, 1]]), .012)
+    palm = smin(palm, ell(Q, (.0420, .0224, .0112), (.0340, .0156, .0136)), .012); palm = smin(palm, ell(Q, (.0790, .0011, .0080), (.0118, .0385, .0098)), .010)
     palm += .0030 * gauss((a - .055, .020), (b - .003, .012), (c - .016, .009))
     v.add(palm, .014)
     # jari: ruas mengecil, buku jari, bantalan tiap ruas, lipatan, kuku
@@ -199,10 +200,10 @@ def arms():
                 n_ = np.stack([s - L * .82, m, h - r[3] * (.62 if thumb else .70) + .10 * (s - L * .82)], -1); d = smax(d, -ell(n_, (0, 0, .0012), (L * .47, r[3] * 1.08, .0040)), .0008); d = smin(d, ell(n_, (.0006, 0, 0), (L * .43, r[3] * .93, .0024)), .0003)
         v.add(d, .0075 if thumb else .0042)
     # selaput jempol, buku kepalan, urat pengulur dan pembuluh di punggung tangan, garis telapak
-    t, web = seg(Q, joint['thumb'][1] + (-.006, .004, -.002), joint['index'][0] + (-.012, .002, .002)); v.add(web - .0068 + .0022 * np.sin(np.pi * t), .012)
+    t, web = seg(Q, joint['thumb'][1] + (-.006, .004, -.002), joint['index'][0] + (-.012, .002, .002)); v.add(web - .0080 + .0022 * np.sin(np.pi * t), .012)
     back, inner = np.clip(-c / .006, 0, 1), np.clip((c - .004) / .005, 0, 1)
     for n, y in (('index', -.0060), ('middle', -.0015), ('ring', .0030), ('pinky', .0075)):
-        k = joint[n][0]; v.add(ell(Q, k + (.0005, 0, -.0042), (.0092, .0078, .0082)), .005); t, _ = seg(Q[..., :2], (.010, y), k[:2]); v.d -= .0010 * gauss((line(a, b, [(.006, y), tuple(k[:2])]), .0026)) * back * (a < k[0]) * np.clip((a - .008) / .02, 0, 1)
+        k = joint[n][0]; v.add(ell(Q, k + (.0005, 0, -.0042), (.0100, .0088, .0094)), .005); t, _ = seg(Q[..., :2], (.010, y), k[:2]); v.d -= .0010 * gauss((line(a, b, [(.006, y), tuple(k[:2])]), .0026)) * back * (a < k[0]) * np.clip((a - .008) / .02, 0, 1)
     v.d -= .0006 * gauss((line(a, b, [(-.170, -.020), (-.110, -.006), (-.055, -.014), (.012, -.002), (.040, .008), (.062, .0005)]), .0019)) * back + .0005 * gauss((line(a, b, [(-.120, .012), (-.050, .006), (.018, .014), (.040, .008), (.066, .020)]), .0018)) * back
     for path in ([(.074, .038), (.0745, .012), (.081, -.010), (.090, -.018)], [(.050, .034), (.058, .010), (.066, -.014), (.068, -.036)], [(.068, -.036), (.052, -.013), (.030, -.004), (.008, -.004)], [(.001, -.03), (.002, .03)], [(-.006, -.03), (-.005, .03)]): v.d += .0010 * gauss((line(a, b, path), .0014)) * inner
     v.keep(SLEEVE - .05 - (P - A['shoulder']) @ ARM)

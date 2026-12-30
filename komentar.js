@@ -45,6 +45,8 @@ const KATA = {
   sundultukik: [['Disundul menukik ke tanah!', 'Dipantulkan! Kiper paling benci bola begini!'], ['Sundulan menukik! Awas, Kiper!']],
   sundullirik: [['Cuma dilirik pakai pelipis!', 'Dibelokkan tipis ke tiang jauh!'], ['Dibelokkan tipis! Licin betul kepalanya!']],
   sundullob: [['Disundul melambung! Kipernya kejauhan jajan!'], ['Kiper kita maju kejauhan, bolanya lewat atas!']],
+  sundulsalto: [['SALTO! Pinggangnya terbuat dari apa itu?', 'Tendangan salto! Tukang urut, siap-siap!'], ['Salto dari kampung sebelah! Gila betul!']],
+  sundulmundur: [['Disentil ubun-ubun! Matanya di belakang kepala!'], ['Disundul ke belakang! Licik!']],
   sundulsapu: [['Disapu pakai kepala! Aman!', 'Buang! Jidatnya jidat besi!'], ['Dibuang jauh pakai kepala.']],
   kartu: [
     ['Kartu kuning untuk pemain kita! Kuningnya bekas bungkus nasi.', 'Kuning! Jangan melawan, Mas, nanti panjang.'],

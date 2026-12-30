@@ -3,17 +3,22 @@ import * as THREE from 'three';
 import { RINGAN } from './ringan.js';
 import { HALF_X, HALF_Z, GOAL_HALF } from './game.js';
 import { maps, kenaBayang, DIAM, JALAN } from './pitch.js';
+import { ARENA } from './arena.js';
+import { bentukPesisir, lampuGantung, laut, PANTAI } from './pesisir.js';
 import { acak, atlas, jaring, spanduk, SPANDUK, SPANDUK_UKURAN } from './lukis.js';
 
-const ARAH = new THREE.Vector3(-18, 17, 16).normalize(), KABUT = new THREE.Color(0xddd0bb);
+const ARAH = new THREE.Vector3(), KABUT = new THREE.Color(); // diisi menurut arena
 const waktu = { value: 0 };
 
 // Three.js mencampur kabut sesudah pemetaan nada kalau menggambar langsung ke layar, jadi warnanya tidak ikut terpetakan. Di sini kabut dipindah ke sebelumnya, dengan warna linear.
-THREE.ShaderChunk.tonemapping_fragment = THREE.ShaderChunk.fog_fragment.replace('fogColor', `vec3(${KABUT.toArray().map((v) => v.toFixed(5))})`) + '\n' + THREE.ShaderChunk.tonemapping_fragment;
-THREE.ShaderChunk.fog_fragment = '';
+function pasangKabut() {
+  THREE.ShaderChunk.tonemapping_fragment = THREE.ShaderChunk.fog_fragment.replace('fogColor', `vec3(${KABUT.toArray().map((v) => v.toFixed(5))})`) + '\n' + THREE.ShaderChunk.tonemapping_fragment;
+  THREE.ShaderChunk.fog_fragment = '';
+}
+const v3 = (a) => `vec3(${a.map((n) => n.toFixed(3))})`;
 
 // ---- langit: gradasi sore, awan, bukit, dan gunung berapi yang samar oleh kabut ----
-function langit() {
+function langit({ kubah: K, laut: pantai }) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, uniforms: { matahari: { value: ARAH }, kabut: { value: KABUT }, derau: maps().derau, waktu },
     vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.)).xyww; }', // selalu di belakang semuanya
@@ -21,21 +26,22 @@ function langit() {
       float punggung(float a, float n){ return texture2D(derau, vec2(a * n, n * .37)).r + texture2D(derau, vec2(a * n * 5., .2 + n)).g * .22; }
       void main(){
         vec3 v = normalize(d); float h = max(v.y, 0.), s = max(dot(v, matahari), 0.), a = atan(v.x, -v.z); // a: 0 ke arah seberang lapangan
-        vec3 cakrawala = kabut + vec3(.42, .20, .03) * pow(s, 3.);
-        vec3 c = mix(cakrawala, mix(vec3(.21, .44, .80), vec3(.055, .20, .56), smoothstep(.1, .8, h)), 1. - exp(-h * 7.)) + vec3(1., .70, .38) * (pow(s, 8.) * .35 + pow(s, 900.) * 9.);
+        vec3 cakrawala = kabut + ${v3(K.pijar)} * pow(s, 3.);
+        vec3 c = mix(cakrawala, mix(${v3(K.bawah)}, ${v3(K.atas)}, smoothstep(.1, .8, h)), 1. - exp(-h * 7.)) + ${v3(K.surya)} * (pow(s, 8.) * .35 + pow(s, 900.) * 9.);
         vec2 q = v.xz / (h + .10); float t = waktu * .0012;
         float w = texture2D(derau, q * .045 + t).r * .60 + texture2D(derau, q * .15 + t * 1.6).g * .26 + texture2D(derau, q * .48).b * .14;
         float tebal = smoothstep(.46, .64, w), lebih = texture2D(derau, (q + matahari.xz * .8) * .045 + t).r; // sisi yang menghadap matahari lebih terang
-        vec3 awan = mix(vec3(1.35, 1.18, .98), vec3(.60, .62, .72), clamp((lebih - .42) * 1.6 + tebal * .25, 0., 1.)) + vec3(.5, .3, .12) * pow(s, 5.);
+        vec3 awan = mix(${v3(K.awanTerang)}, ${v3(K.awanGelap)}, clamp((lebih - .42) * 1.6 + tebal * .25, 0., 1.)) + ${v3(K.tepi)} * pow(s, 5.);
         c = mix(c, awan, tebal * smoothstep(.03, .20, h) * .92);
         // Gunung berapi di belakang lapangan sebelah kiri dan satu lagi yang lebih jauh di kanan, lalu dua lapis bukit.
-        for (int i = 0; i < 2; i++) {
+        for (int i = ${pantai ? 1 : 0}; i < 2; i++) {
           float x = a - (i == 0 ? -.98 : 1.02), k = i == 0 ? 1. : .62, r = abs(x) / k, g = k * min(.300 * exp(-r * 3.2) - .010, .256 + .10 * abs(x + .01)) + (punggung(a, 1.3) - .5) * .02;
           float m = smoothstep(g + .0015, g - .0015, v.y), alur = texture2D(derau, vec2(x * .9 / (.25 + k * .3 - v.y), v.y * .7)).r - .5;
-          vec3 batu = mix(vec3(.07, .15, .30), vec3(.26, .31, .38), smoothstep(-.35, .35, alur * 1.5 - x * 1.6)), hawa = mix(cakrawala, vec3(.34, .46, .66), smoothstep(.02, .15, v.y));
+          vec3 batu = mix(vec3(.07, .15, .30), vec3(.26, .31, .38), smoothstep(-.35, .35, alur * 1.5 - x * 1.6)), hawa = mix(cakrawala, ${v3(K.hawa)}, smoothstep(.02, .15, v.y));
           c = mix(c, mix(batu, hawa, clamp(.86 - v.y * 1.6 + float(i) * .10, .45, 1.)), m);
         }
         float b1 = .030 + .050 * punggung(a, .9), b2 = .012 + .036 * punggung(a + 3., 2.1);
+        ${pantai ? 'float darat = smoothstep(1.25, 1.65, abs(a)); b1 = mix(.036 * smoothstep(.62, .80, texture2D(derau, vec2(a * .55, .77)).r) - .006, b1, darat); b2 = mix(-.1, b2, darat);' : ''} // laut terbuka di seberang, hanya pulau kecil di cakrawala
         c = mix(c, mix(vec3(.12, .20, .24), cakrawala, clamp(.85 - v.y * 7., .45, 1.)), smoothstep(b1 + .001, b1 - .001, v.y)); c = mix(c, mix(vec3(.08, .16, .09), cakrawala, clamp(.8 - v.y * 16., .35, 1.)), smoothstep(b2 + .001, b2 - .001, v.y));
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
@@ -78,11 +84,13 @@ function berangin(mat, daun) {
 const PX = HALF_X + 4, PZ = HALF_Z + 3.4; // pagar bambu
 const WARNA_MOTOR = [0xc01818, 0x1a1c20, 0x1c4fae, 0xe8e6e0, 0x7c1f8a, 0x138a5a, 0xd96a10, 0x34383e, 0xb30f2e, 0x0f6f8f];
 const KURSI = [0xc4261f, 0x1f56b0, 0x1d8a4c, 0xe07a1a, 0xc4261f], UMBUL = [0xd8201c, 0xf2c21a, 0x1c8a3c, 0x1f5fc4, 0xee6a14, 0xf2efe6, 0x8a2a9a], TERPAL = [0xe8762c, 0x2f8f5a, 0x2f6fd0, 0xe8b830, 0xd84a3a, 0x3aa0b8];
+const PAPAN_LAUT = [0x3fa9b8, 0xf4efe0, 0xef7d57, 0x6fc3b0, 0xf6c65b, 0x4f86c6, 0xf4efe0, 0xe9a0a8, 0x2f8f9a, 0xf2b66d], LAMBUNG = [0xd8322a, 0x1d6fb8, 0xf2b21c, 0x178a6a, 0xe8662a, 0x7a3a9a, 0x2aa0b0];
 const TEMBOK = [0x7fc4b4, 0xe9d9a8, 0xeda9a0, 0xc9d8a8, 0xb9cfe8, 0xf0c98a, 0xf2efe2, 0xd9c4b0, 0xc8b8dc, 0xa8d4d8], GENTENG = [0xffffff, 0xe8dcd0, 0xd8c8b8, 0xc8b8a8];
 export const TRIBUN = [[-30, -41.4, 0], [-19, -41.4, 0], [19, -41.4, 0], [30, -41.4, 0], ...[-14, 14].flatMap((z) => [[-61, z, Math.PI / 2], [61, z, -Math.PI / 2]])], POHON_PANJAT = [[-43.6, -44.6], [44.2, -44.8], [-63.6, -26]]; // penonton.js menaruh orang di sini
 const WARUNG = [[-57, -48.6, 0.05, 4], [-47.6, -48.4, -0.03, 13], [40, -48.5, 0.04, 11], [50, -48.8, -0.05, 8], [13, -48.6, 0, 19], [-69.5, -34, 1.5, 17], [70, -30, -1.52, 22], [-22, 47.5, 3.1, 13], [20, 47.8, 3.2, 8]]; // angka terakhir: nomor spanduk namanya
 
-export function createKampung(gltf, scene, anisotropy, renderer) {
+export function createKampung(gltf, scene, anisotropy, renderer, tema = ARENA[0]) {
+  ARAH.set(...tema.matahari).normalize(); KABUT.set(tema.kabut); pasangKabut(); const pantai = tema.laut, kosong = (l) => (pantai ? l.filter(([, z]) => z > PANTAI + 1) : l); // di pesisir, sebelah sana pasir hanya ada laut
   const root = new THREE.Group(), dekat = new THREE.Group(), bentuk = {}, benda = new THREE.Object3D();
   for (const o of gltf.scene.children) { // titik 16 bit dikembalikan ke satuan meter
     const p = o.geometry.attributes.position, f = new Float32Array(p.count * 3), g = o.geometry;
@@ -95,7 +103,7 @@ export function createKampung(gltf, scene, anisotropy, renderer) {
   const diam = (m) => { m.onBeforeCompile = kenaBayang; m.customProgramCacheKey = () => 'diam'; return m; };
   const padat = diam(new THREE.MeshStandardMaterial({ ...dasar, roughness: 0.82 })), cat = diam(new THREE.MeshStandardMaterial({ ...dasar, roughness: 0.32, envMapIntensity: 0.9 }));
   const daun = berangin(new THREE.MeshStandardMaterial({ ...dasar, roughness: 0.75, side: THREE.DoubleSide, alphaToCoverage: true }), true), kain = berangin(new THREE.MeshStandardMaterial({ ...dasar, roughness: 0.9, side: THREE.DoubleSide }), false);
-  const cetak = berangin(new THREE.MeshStandardMaterial({ map: spanduk(anisotropy), roughness: 0.62, envMapIntensity: 0.5, side: THREE.DoubleSide }), false);
+  const cetak = berangin(new THREE.MeshStandardMaterial({ map: spanduk(anisotropy, tema), roughness: 0.62, envMapIntensity: 0.5, side: THREE.DoubleSide }), false);
   const pasang = (m, induk) => { m.castShadow = m.receiveShadow = true; if (m.material.userData.bayangan) m.customDepthMaterial = m.material.userData.bayangan; induk.add(m); return m; };
 
   // Semua salinan digabung per bahan dan per petak 48 m: satu panggilan gambar per petak, dan petak di luar layar dilewati.
@@ -129,27 +137,27 @@ export function createKampung(gltf, scene, anisotropy, renderer) {
   }
 
   root.add(dekat);
-  scene.fog = new THREE.FogExp2(KABUT, 0.0027);
+  scene.fog = new THREE.FogExp2(KABUT, tema.tebal);
 
   // ---- tanaman, rumah, kendaraan: letaknya acak berbiji, jadi selalu sama ----
   const goyah = (v, d = 1) => v + acak(d, -d), deret = (n, f) => Array.from({ length: n }, (_, i) => f(i, i / (n - 1)));
-  const rumah = [
+  const rumah = kosong([
     ...deret(13, (i) => [-78 + 13.2 * i, goyah(-63), acak(0.07, -0.07)]).filter(([x]) => x < 50 || x > 72), ...deret(11, (i) => [-72 + 14.4 * i, goyah(-79, 1.5), acak(0.1, -0.1)]),
     ...[-1, 1].flatMap((s) => deret(6, (i) => [s * goyah(79), -45 + 14 * i, s * (-Math.PI / 2 + acak(0.08, -0.08))])), ...deret(10, (i) => [-65 + 14.4 * i, goyah(63), Math.PI + acak(0.08, -0.08)]),
-  ];
-  rumah.forEach(([x, z, r], i) => { const n = i % 3 ? 'RumahA' : 'RumahB'; tanam(n, padat, [[x, z, r, 1, GENTENG[i % 4]]]); tanam(`${n}Cat`, padat, [[x, z, r, 1, TEMBOK[(i * 7) % 10]]]); });
-  const palem = [
+  ]).filter(([x, z], i) => !pantai || z > -60 || i % 2 === 0);
+  rumah.forEach(([x, z, r], i) => { const n = (pantai ? i % 3 === 0 : i % 3) ? 'RumahA' : 'RumahB'; tanam(n, padat, [[x, z, r, 1, GENTENG[i % 4]]]); tanam(`${n}Cat`, padat, [[x, z, r, 1, (pantai ? PAPAN_LAUT : TEMBOK)[(i * 7) % 10]]]); });
+  const palem = kosong([
     ...deret(15, (i, t) => [goyah(-86 + 172 * t, 3), goyah(-58.4, 0.8), acak(6), acak(1.0, 0.62)]), ...deret(14, (i, t) => [goyah(-88 + 176 * t, 4), goyah(-71, 1.5), acak(6), acak(1.2, 0.85)]), ...deret(10, (i, t) => [goyah(-90 + 180 * t, 6), goyah(-90, 3), acak(6), acak(1.25, 0.9)]),
     ...[-1, 1].flatMap((s) => deret(8, (i, t) => [s * goyah(69.5, 2), goyah(-42 + 74 * t, 3), acak(6), acak(1.15, 0.8)])), ...deret(11, (i, t) => [goyah(-70 + 140 * t, 4), goyah(53, 2.5), acak(6), acak(1.2, 0.85)]),
-  ];
+  ]);
   tanam('Kelapa', padat, palem); tanam('KelapaDaun', daun, palem);
   const pisang = [...deret(17, (i, t) => [goyah(-84 + 168 * t, 3), goyah(-57.8, 0.7), acak(6), acak(1.1, 0.75)]), ...[-1, 1].flatMap((s) => deret(7, (i, t) => [s * goyah(72.5), goyah(-38 + 70 * t, 3), acak(6), acak(1.15, 0.9)])), ...deret(10, (i, t) => [goyah(-60 + 120 * t, 4), goyah(56.5), acak(6), acak(1.15, 0.9)])];
   tanam('Pisang', daun, pisang);
-  const pohon = [...POHON_PANJAT.map(([x, z], i) => [x, z, i * 2, 0.95]), [63.8, -22, 1, 1], [-34, -70, 1, 1], [8, -71, 3, 0.95], [36, -70.5, 4, 1.05], [-88, -58, 2, 1.1], [90, -56, 5, 1.05], [-70, 6, 2, 1.05], [71, 4, 4, 1], [-60, -88, 1, 1.1], [24, -91, 0, 1.1], [68, -89, 2, 1.1], [-48, 51, 1, 1], [-8, 52, 3, 1.05], [33, 51.5, 5, 0.95], [66, 47, 2, 1.1], [-70, 44, 2, 1.05]];
+  const pohon = [...POHON_PANJAT.map(([x, z], i) => [x, z, i * 2, 0.95]), [63.8, -22, 1, 1], [-34, -70, 1, 1], [8, -71, 3, 0.95], [36, -70.5, 4, 1.05], [-88, -58, 2, 1.1], [90, -56, 5, 1.05], [-70, 6, 2, 1.05], [71, 4, 4, 1], [-60, -88, 1, 1.1], [24, -91, 0, 1.1], [68, -89, 2, 1.1], [-48, 51, 1, 1], [-8, 52, 3, 1.05], [33, 51.5, 5, 0.95], [66, 47, 2, 1.1], [-70, 44, 2, 1.05]].filter(([, z]) => !pantai || z > -60);
   tanam('Pohon', padat, pohon); tanam('PohonDaun', daun, pohon);
-  const rumpun = [[-66, -52, 0, 0.95], [66, -50.5, 1, 1], [-5, -72, 2, 1.05], [50, -73, 3, 1], [-90, -30, 1, 1.1], [90, -20, 2, 1.1], [46, 56, 0, 1], [-34, 57, 4, 1]];
+  const rumpun = kosong([[-66, -52, 0, 0.95], [66, -50.5, 1, 1], [-5, -72, 2, 1.05], [50, -73, 3, 1], [-90, -30, 1, 1.1], [90, -20, 2, 1.1], [46, 56, 0, 1], [-34, 57, 4, 1]]);
   tanam('Rumpun', padat, rumpun); tanam('RumpunDaun', daun, rumpun);
-  const jauh = deret(112, (i) => { const a = (i / 112) * 6.283 + acak(0.05), r = acak(215, 118); return [Math.sin(a) * r, -Math.cos(a) * r - 8, acak(6), acak(1.5, 0.8)]; }); // lingkar pohon yang menutup cakrawala
+  const jauh = deret(112, (i) => { const a = (i / 112) * 6.283 + acak(0.05), r = acak(215, 118); return [Math.sin(a) * r, -Math.cos(a) * r - 8, acak(6), acak(1.5, 0.8)]; }).filter(([, z]) => !pantai || z > -62); // lingkar pohon yang menutup cakrawala
   tanam('Jauh', padat, jauh.map((l) => l.slice(0, 4)), 'jauh'); tanam('JauhDaun', daun, jauh, 'jauh');
   const motor = [...deret(8, (i) => [7.6 + i * 1.1, goyah(-46.2, 0.2), -Math.PI / 2 + acak(0.25, -0.15)]), ...deret(6, (i) => [-39 + i * 1.12, goyah(-47, 0.2), -Math.PI / 2 + acak(0.25, -0.15)]), ...[-1, 1].flatMap((s) => deret(6, (i) => [s * goyah(66.5, 0.2), -12 + i * 1.15, acak(0.3, -0.1) + (s > 0 ? Math.PI : 0)])), ...deret(4, (i) => [2 + i * 1.2, 46, 1.6])];
   tanam('Motor', padat, motor); tanam('MotorCat', cat, motor.map((l, i) => [...l, 1, WARNA_MOTOR[(i * 3) % 10]]));
@@ -169,9 +177,16 @@ export function createKampung(gltf, scene, anisotropy, renderer) {
 
   // Semak, gulma, dan daun kering ditebar di tempat yang tidak diinjak orang.
   const luar = (x, z) => Math.max(Math.abs(x) - PX, Math.abs(z) - PZ), hijau = (a, b, s, l, m) => new THREE.Color().setHSL(acak(a, b), s, acak(l, m)), liar = [];
-  tanam('Semak', daun, deret(150, (i) => { const [x, z, r] = i < 100 ? rumah[i % 34] : [goyah(0, 88), goyah(-70, 2), 0], d = i % 2 ? 4.2 : -4.4; return [x + Math.cos(r) * d + acak(1.2, -1.2), z - Math.sin(r) * d + acak(1, -1) + (i % 4 ? 0 : 3.4), acak(6), acak(1.9, 0.9), hijau(0.27, 0.19, 0.45, 0.62, 0.42)]; }));
+  tanam('Semak', daun, deret(150, (i) => { const [x, z, r] = i < 100 ? rumah[i % Math.min(34, rumah.length)] : [goyah(0, 88), goyah(-70, 2), 0], d = i % 2 ? 4.2 : -4.4; return [x + Math.cos(r) * d + acak(1.2, -1.2), z - Math.sin(r) * d + acak(1, -1) + (i % 4 ? 0 : 3.4), acak(6), acak(1.9, 0.9), hijau(0.27, 0.19, 0.45, 0.62, 0.42)]; }));
   while (liar.length < 900) { const x = goyah(0, 84), z = acak(48, -72), d = luar(x, z); if ((d > -0.25 && d < 0.3) || (d > 9 && Math.abs(z - JALAN) > 3.6)) liar.push([x, z, acak(6), acak(1.4, 0.6), hijau(0.22, 0.13, 0.35, 0.85, 0.5)]); }
   tanam('Liar', daun, liar); tanam('Kering', daun, deret(700, (i) => { const [x, z] = pohon[i % 7], r = acak(10) * acak(1, 0.2), a = acak(6.283); return [x + Math.cos(a) * r, z + Math.sin(a) * r, acak(6), acak(1.5, 0.7), hijau(0.12, 0.05, 0.5, 0.75, 0.35), 0.002]; }));
+  if (pantai) {
+    Object.assign(bentuk, bentukPesisir()); // perahu di antara rumah, di pasir, dan di laut
+    const darat = [[-71, -62, 0.35], [-45, -61.4, -0.25], [-19, -62.2, 0.3], [6, -61.6, -0.35], [33, -62, 0.25], [-58, -71, 1.2], [-30, -72, 1.45], [-4, -70.6, 1.75], [20, -71.6, 1.3], [44, -71, 1.7], [66, -70, 1.4]], air = [[-29, -92, 0.3], [-12, -101, -0.4], [14, -93, 0.2], [40, -108, 0.5], [-66, -112, -0.2], [78, -128, 0.1], [2, -150, 0.6], [-110, -170, 0.3]], semua = [...darat.map((l, i) => [...l, 1, LAMBUNG[i % 7], 0.12, i % 2 ? 0.05 : -0.05]), ...air.map((l, i) => [...l, 1.1, LAMBUNG[(i * 3 + 1) % 7], -0.35])];
+    tanam('Perahu', padat, semua.map((l) => [...l.slice(0, 4), undefined, ...l.slice(5)])); tanam('PerahuCat', cat, semua); tanam('PerahuLayar', kain, semua.filter((_, i) => i % 3 !== 1).map((l) => [...l.slice(0, 4), LAMBUNG[(Math.abs(Math.round(l[0])) * 5) % 7], ...l.slice(5)]));
+    tanam('Mercusuar', padat, [[72, -98]], 'statis'); tanam('Dermaga', padat, [[-21, -74]], 'statis'); tanam('Para', padat, [[-64, -57.6], [-34, -57.4], [-10, -57.8, 0.1], [18, -57.5], [44, -57.6, -0.1], [27, -66, 1.4], [-38, -67, 1.5]]);
+    root.add(lampuGantung(5.6, -PZ - 6.4, 60), laut(tema, ARAH, waktu));
+  }
   tanam('Statis', padat, [[0, 0]], 'statis'); tanam('StatisKain', kain, [[0, 0]], 'statis');
   tumpuk.forEach(gabung);
 
@@ -198,7 +213,7 @@ export function createKampung(gltf, scene, anisotropy, renderer) {
 
   // ---- matahari: benda diam dibayangkan sekali ke satu peta besar; peta kecil hanya untuk yang bergerak dan gawang ----
   const surya = (lebar, tinggi, x, z) => { // kotak bayangan (meter, dilihat dari matahari) berpusat di (x, z)
-    const l = new THREE.DirectionalLight(0xffe2b8, 3.9), k = l.shadow.camera; l.castShadow = true; l.target.position.set(x, 0, z); l.position.copy(l.target.position).addScaledVector(ARAH, 120);
+    const l = new THREE.DirectionalLight(...tema.sinar), k = l.shadow.camera; l.castShadow = true; l.target.position.set(x, 0, z); l.position.copy(l.target.position).addScaledVector(ARAH, 120);
     Object.assign(k, { left: -lebar / 2, right: lebar / 2, top: tinggi / 2, bottom: -tinggi / 2, near: 10, far: 230 }); return l;
   };
   const panggang = new THREE.Scene(), tetap = surya(208, 128, 0, -16); tetap.shadow.mapSize.set(RINGAN ? 2048 : 4096, RINGAN ? 1280 : 2560); tetap.shadow.bias = -0.0002;
@@ -206,7 +221,7 @@ export function createKampung(gltf, scene, anisotropy, renderer) {
   DIAM.bayangDiam.value = tetap.shadow.map.depthTexture; DIAM.matriksDiam.value.copy(tetap.shadow.matrix);
   root.traverse((m) => { m.castShadow = false; });
   const sun = surya(86, 53.7, 0, 0); sun.shadow.mapSize.set(2048, 1280);
-  const kubah = langit(); root.add(kubah, sun, sun.target, new THREE.HemisphereLight(0xa9c9f2, 0x8f6c48, 0.75));
+  const kubah = langit(tema); root.add(kubah, sun, sun.target, new THREE.HemisphereLight(...tema.langit));
 
   // ---- gawang dan jaring ----
   const kayu = diam(padat.clone()); kayu.bumpMap = map; kayu.bumpScale = 1.2; kayu.roughness = 0.68;

@@ -9,18 +9,19 @@ export const TATA = {
   tendang: { x: 28.5, y: 16.5, r: 11, kode: 'KeyV', s: 'Tendang', t: 'Tekan' }, oper: { x: 52, y: 13.5, r: 9, kode: 'KeyC', s: 'Oper', t: 'Ganti' },
   terobos: { x: 46.8, y: 32, r: 7.6, kode: 'KeyE', s: 'Terobos', t: 'Kiper' }, lambung: { x: 30, y: 39.5, r: 7.6, kode: 'KeyB', s: 'Lambung', t: 'Tutup' },
   plesing: { x: 68.5, y: 11, r: 6.3, kode: 'KeyF', s: 'Plesing', t: 'Sodok' }, drive: { x: 64.5, y: 26, r: 6.3, kode: 'KeyG', s: 'Drive', t: 'Bahu' },
-  jurus: { x: 31, y: 57.5, r: 8.2, kode: 'Enter', s: 'Jurus 1', t: 'Jurus 1' }, jurus2: { x: 49.5, y: 49, r: 7, kode: 'Digit3', s: 'Jurus 2', t: 'Jurus 2' },
+  jurus: { x: 31, y: 58.5, r: 9, kode: 'Enter', s: 'Jurus 1', t: 'Jurus 1' }, jurus2: { kiri: 1, x: 53, y: 45.5, r: 6.6, kode: 'KeyH', s: 'Jurus 2', t: 'Jurus 2' }, // dua jurus di dua sisi layar: utama di bawah ibu jari tombol, kedua di dekat stik
   tipu: { x: 8, y: 9, r: 5.9, kode: 'KeyQ', s: 'Tipu', t: '' }, tekel: { x: 8, y: 9, r: 5.9, kode: 'KeyZ', s: '', t: 'Tekel' }, pukul: { x: 8, y: 22.4, r: 5.9, kode: 'KeyX', s: 'Pukul', t: 'Pukul' }, sepak: { x: 8, y: 35.8, r: 5.9, kode: 'KeyR', s: 'Sepak', t: 'Sepak' },
   tangkis: { x: 8, y: 62.6, r: 5.9, kode: 'Digit4', s: '', t: 'Tangkis' }, banting: { x: 8, y: 49.2, r: 5.9, kode: 'KeyY', s: 'Banting', t: 'Banting' }, pelangi: { x: 8, y: 62.6, r: 5.9, kode: 'Digit1', s: 'Pelangi', t: '' },
   angkat: { kiri: 1, x: 53, y: 28.5, r: 5.9, kode: 'Digit5', s: 'Angkat', t: '' }, sergap: { kiri: 1, x: 53, y: 28.5, r: 5.9, kode: 'KeyQ', s: '', t: 'Sergap' }, // hanya di mode legenda (gaya.css)
 };
-const SUSUNAN = 2; // naik satu setiap tata letak bawaan berubah: letak yang pernah digeser pemain dihitung dari susunan lama, jadi dimulai lagi
+const SUSUNAN = 3; // naik satu setiap tata letak bawaan berubah: letak yang pernah digeser pemain dihitung dari susunan lama, jadi dimulai lagi
 export const BAKU = { ukuran: 1, jelas: 0.85, melayang: true, dorong: true, kidal: false, getar: true, susunan: SUSUNAN, tombol: {} };
 // Isi simpanan diperiksa: angka dibatasi, tombol yang tidak dikenal dibuang.
 export function rapikan(v) {
   const a = v && typeof v === 'object' ? v : {}, angka = (n, lo, hi, baku) => (Number.isFinite(n) ? clamp(n, lo, hi) : baku), h = { ukuran: angka(a.ukuran, 0.7, 1.5, 1), jelas: angka(a.jelas, 0.2, 1, BAKU.jelas), susunan: SUSUNAN, tombol: {} };
   for (const k of ['melayang', 'dorong', 'kidal', 'getar']) h[k] = typeof a[k] === 'boolean' ? a[k] : BAKU[k];
-  if (a.susunan === SUSUNAN) for (const n of Object.keys(TATA)) { const b = a.tombol?.[n]; if (b && typeof b === 'object') h.tombol[n] = { x: angka(b.x, 4, 250, TATA[n].x), y: angka(b.y, 4, 120, TATA[n].y), besar: angka(b.besar, 0.6, 2, 1), sembunyi: b.sembunyi === true && n !== 'stik' }; }
+  if (a.susunan === SUSUNAN || a.susunan === 2) for (const n of Object.keys(TATA)) { if (n === 'jurus2' && a.susunan === 2) continue; // susunan 2: jurus kedua masih di sisi seberang
+    const b = a.tombol?.[n]; if (b && typeof b === 'object') h.tombol[n] = { x: angka(b.x, 4, 250, TATA[n].x), y: angka(b.y, 4, 120, TATA[n].y), besar: angka(b.besar, 0.6, 2, 1), sembunyi: b.sembunyi === true && n !== 'stik' }; }
   return h;
 }
 // Stik: geseran jari (dibagi jari-jari stik) -> arah dan lari cepat. Sprint lepas lebih lambat daripada menyala supaya tidak berkedip di batasnya.
@@ -111,9 +112,10 @@ export function createSentuh(keyboard) {
   return {
     get aktif() { return aktif; }, mengatur,
     // Tiap bingkai: tulisan tombol mengikuti keadaan; cincin jurus menunjukkan tenaga dalamnya; selama bar timing berjalan seluruh layar menjadi tombolnya.
-    konteks({ serang, ki, ki2, ganti, bar }) {
+    konteks({ serang, ki, ki2, ganti, bar, jeda }) {
       if (edit) return; sisi = serang ? 'serang' : 'tahan'; if (akar.className !== sisi) akar.className = sisi; tulis(serang ? 's' : 't', ganti);
       for (const [n, v] of [['jurus', ki], ['jurus2', ki2]]) { const t = min(1, v).toFixed(2); if (el[n].dataset.isi !== t) { el[n].dataset.isi = t; el[n].style.setProperty('--isi', t); el[n].classList.toggle('penuh', v >= 1); } }
+      if (jeda !== akar.jeda) { akar.jeda = jeda; for (const n of ['pukul', 'sepak', 'banting', 'tekel']) el[n].classList.toggle('jeda', jeda); }
       if (ketuk.hidden === (aktif && bar)) ketuk.hidden = !(aktif && bar);
     },
   };

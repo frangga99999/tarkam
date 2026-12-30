@@ -267,7 +267,7 @@ test('pukulan kena hanya di depan dan dalam jangkauan', () => {
 
 test('satu jab hanya membuat meringis; pukulan beruntun menyambung, makin sakit, sampai roboh', () => {
   const { g, you, foe } = duel({ x: 1.1 }), jurus = [];
-  pin(g, foe, { x: 1.1, z: 0 }, 2.6, (i) => ({ ...idle, punch: i % 12 === 0 }), calm);
+  pin(g, foe, { x: 1.1, z: 0 }, 3.3, (i) => ({ ...idle, punch: i % 12 === 0 }), calm);
   g.events.forEach((e) => { if (e.type === 'punch') jurus.push(e.jurus); });
   assert.deepEqual(jurus.slice(0, 3), ['jab', 'punch', 'hook']); assert.ok(UPPER.includes(jurus[3]), jurus[3]);
   const kuat = hits(g); assert.equal(kuat[0], 'ringan'); assert.equal(kuat.at(-1), 'jatuh'); assert.equal(foe.move, 'down'); assert.ok(foe.sakit > 0.4, `sakit ${foe.sakit}`);
@@ -295,7 +295,7 @@ test('tendangan terbang merobohkan lawan di depan; yang meleset tertinggal; tida
   assert.equal(foe.move, 'down'); assert.equal(foe.action, JURUS[you.jurus].jatuh[0]); assert.ok(foe.x > 3.5, 'terpental'); assert.equal(hits(g)[0], 'jatuh');
   ({ g, you, foe } = duel({ z: 12 }));
   step(g, { ...idle, fly: true }, DT, half); wait(g, 0.7, idle, half); assert.ok(you.x > 3 && you.x < 5.5, `melayang ${you.x}`); assert.equal(you.move, 'fly');
-  assert.ok(until(g, () => !you.move, 1.5)); step(g, { ...idle, fly: true }, DT, half); assert.equal(you.move, '', 'masih jeda'); wait(g, 0.12, idle, half); step(g, { ...idle, fly: true }, DT, half); assert.equal(you.move, 'fly', 'jedanya hanya 0,10 detik');
+  assert.ok(until(g, () => !you.move, 1.5)); step(g, { ...idle, fly: true }, DT, half); assert.equal(you.move, '', 'masih jeda'); wait(g, 0.32, idle, half); step(g, { ...idle, fly: true }, DT, half); assert.equal(you.move, 'fly', 'jedanya 0,30 detik');
   ({ g, you } = duel({ x: 3 })); own(g, 9); step(g, { ...idle, fly: true }, DT, half); assert.equal(you.move, '');
 });
 
@@ -682,8 +682,16 @@ test('sundulan terbang: bola rendah di depan gawang disambut dengan menjatuhkan 
   const g = scene({ 9: { x: 44, z: 0, dx: 1, dz: 0 } }, { x: 45.6, z: 0 }), me = g.players[9]; Object.assign(g.ball, { y: 1.35, vx: 0, vy: 0, vz: 0 }); g.since = 1; g.touch = g.players[7]; g.att = 0; step(g, { x: 1, z: 0, kick: 0.5 }, DT, () => 0.5); let e; for (let i = 0; i < 40 && !e; i++) { e = g.events.find((k) => k.type === 'sundul'); step(g, { x: 1, z: 0 }, DT, () => 0.5); }
   assert.equal(e?.jenis, 'terbang'); assert.ok(g.ball.vx > 8 || g.goal, `laju ${g.ball.vx}`); wait(g, 1.6); assert.equal(me.move, '');
 });
-test('jeda: pukulan dimainkan sampai selesai, lalu sekitar 0,10 detik kemudian baru yang berikutnya', () => {
+test('jeda: pukulan dimainkan sampai selesai, lalu sekitar 0,30 detik kemudian baru yang berikutnya', () => {
   for (const tombol of ['punch', 'fly']) { const { g, you: me, foe } = duel({ x: 1.1 }); foe.safe = 9; const mulai = []; let t = 0, id = -1;
     for (; t < 3 && mulai.length < 3; t += DT) { step(g, { x: 0, z: 0, [tombol]: true }, DT, calm); foe.x = me.x + 1.1; foe.z = me.z; foe.move = ''; if (me.move && me.actionId !== id && me.jurus) { id = me.actionId; mulai.push([t, JURUS[me.jurus].time]); } }
-    assert.ok(mulai.length >= 2, `${tombol} ${mulai.length}`); const jeda = mulai[1][0] - mulai[0][0] - mulai[0][1]; assert.ok(jeda > 0.07 && jeda < 0.16, `${tombol}: jeda ${jeda}`); }
+    assert.ok(mulai.length >= 2, `${tombol} ${mulai.length}`); const jeda = mulai[1][0] - mulai[0][0] - mulai[0][1]; assert.ok(jeda > 0.27 && jeda < 0.4, `${tombol}: jeda ${jeda}`); }
+});
+test('jeda pukulan tidak bisa diakali: lawan yang sudah roboh pun menunggu 0,30 detik, juga dari tangkisan', () => {
+  const { g, you, foe } = duel({ x: 1.1 }); Object.assign(you, { wait: TUNE.jeda }); Object.assign(foe, { move: 'down', moveT: 0.8, moveEnd: 9, injak: 0, prone: false }); step(g, { ...idle, punch: true }, DT, half); assert.equal(you.move, ''); wait(g, 0.32, idle, half); step(g, { ...idle, punch: true }, DT, half); assert.equal(you.move, 'punch');
+  const d = duel({ x: 1.1 }), me = d.you; Object.assign(me, { wait: TUNE.jeda }); step(d.g, { ...idle, tangkis: true }, DT, half); for (let i = 0; i < 9; i++) step(d.g, { ...idle, tangkis: true, punch: i === 8 }, DT, half); assert.notEqual(me.move, 'punch');
+});
+test('digiring melewati garis gawang = gol; tanpa henti, bola mati di atap gawang dilempar kembali', () => {
+  const g = legenda(), me = g.players[g.me], s = attackDir(0); g.bebas = true; for (const p of g.players) if (p !== me) Object.assign(p, { x: -s * 40, z: -30 + p.num }); Object.assign(me, { x: s * 50, z: 0.5, dx: s, dz: 0 }); g.owner = me; g.touch = me; me.held = 1; Object.assign(g.ball, { x: s * 50.6, z: 0.5, y: BALL_R }); for (let i = 0; i < 90 && !g.goal; i++) step(g, { x: 1, z: 0 }, DT, half); assert.equal(g.goal?.team, 0);
+  const h = legenda(); h.bebas = true; for (const p of h.players) Object.assign(p, { x: -s * 30, z: -30 + p.num }); Object.assign(h.ball, { x: s * 53.6, y: 2.56, z: -1, vx: 0, vy: 0, vz: 0 }); h.owner = null; for (let i = 0; i < 60 * 8 && !(h.owner || s * h.ball.x < HALF_X - 1); i++) step(h, { x: 0, z: 0 }, DT, half); assert.ok(h.owner || s * h.ball.x < HALF_X, `bola ${h.ball.x.toFixed(1)}`);
 });

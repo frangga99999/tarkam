@@ -110,7 +110,8 @@ float kapur(vec2 p, float gundul, vec4 lo, vec4 hi, float serat, vec2 f){
 const patch = (m, fn) => { m.onBeforeCompile = (s) => { Object.assign(s.uniforms, maps()); fn(s); kenaBayang(s); }; m.customProgramCacheKey = () => m.name; return m; };
 
 // color & normal: { rumput, tanah }. Tekstur *_nh menyimpan normal di RG dan ketinggian di B.
-export function createPitch(color, normal, anisotropy) {
+export function createPitch(color, normal, anisotropy, tema = {}) {
+  const v3 = (a) => `vec3(${a.map((n) => n.toFixed(3))})`, pasir = tema.tanah;
   color.rumput.colorSpace = color.tanah.colorSpace = THREE.SRGBColorSpace;
   for (const t of [color.rumput, color.tanah, normal.rumput, normal.tanah]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = t === color.rumput ? Math.min(anisotropy, 8) : 4; }
   const mat = patch(new THREE.MeshStandardMaterial({ name: 'tanah', roughness: 0.93, envMapIntensity: 0.5 }), (s) => {
@@ -129,13 +130,14 @@ export function createPitch(color, normal, anisotropy) {
       // Helai yang tinggi bertahan lebih lama di tepi bagian gundul.
       float gundul = M.r + (hi.g - .5) * .5, k = smoothstep(-.20, .24, gundul * 1.12 - .30 - rn.b * .60 + tn.b * .12);
       float terang = mix(.68, 1.32, M.g);
-      vec3 rumput = rc * mix(vec3(1.12, .92, .70), vec3(.62, .86, .50), smoothstep(.30, .62, mix(lo.r, M.a, .72) + (M.g - .5) * .3 - gundul * .22)) * terang;
+      vec3 rumput = rc * mix(vec3(1.12, .92, .70), vec3(.62, .86, .50), smoothstep(.30, .62, mix(lo.r, M.a, .72) + (M.g - .5) * .3 - gundul * .22)) * terang${pasir ? ` * ${v3(tema.rumput)}` : ''};
       // Jalur potong rumput selebar 5,25 m, samar dan pudar di tempat yang gundul.
-      float jalur = smoothstep(-.35, .35, sin((pw.x + (lo.b - .5) * 1.2) * .5984)) - .5; if (abs(pw.x) < HALF.x && abs(pw.y) < HALF.y) rumput *= vec3(1.) + vec3(.34, .25, .14) * jalur * smoothstep(.75, .30, gundul);
+      float jalur = smoothstep(-.35, .35, sin((${tema.jalur ?? 'pw.x'} + (lo.b - .5) * 1.2) * .5984)) - .5; if (abs(pw.x) < HALF.x && abs(pw.y) < HALF.y) rumput *= vec3(1.) + vec3(.34, .25, .14) * jalur * smoothstep(.75, .30, gundul);
       vec3 tanah = tc * mix(vec3(.88, .72, .54), vec3(1.16, 1.04, .82), mix(lo.b, M.a, .5)) * mix(1., terang, .7);
+      ${pasir ? `tanah = mix(vec3(dot(tanah, vec3(.3, .5, .2))) * 1.5, tanah, .25) * ${v3(pasir)}; k = max(k, smoothstep(-60., -68., pw.y + lo.r * 6.)); // pasir pantai` : ''}
       diffuseColor.rgb = mix(rumput, tanah, k);
       // Sawah di luar kampung: petak berpematang, umur padinya berbeda-beda.
-      float sawah = max(max(-88. - pw.y, pw.y - 76.), abs(pw.x) - 92.) + (lo.r - .5) * 6.;
+      float sawah = ${pasir ? 'min(pw.y + 66., ' : '('}max(max(-88. - pw.y, pw.y - 76.), abs(pw.x) - 92.)) + (lo.r - .5) * 6.;
       if (sawah > 0.) {
         vec2 s = mat2(.97, .24, -.24, .97) * pw + (lo.ba - .5) * 7.; s.x += floor(s.y / 7.) * 5.3;
         vec2 petak = floor(s / vec2(16., 7.)), f = abs(fract(s / vec2(16., 7.)) - .5) * vec2(16., 7.);

@@ -3,7 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createGame, KAKI, LARI, JURUS, step, preview, nearestDown, pasangSulit, TUNE, BALL_R, HALF_X, HALF_Z, attackDir } from './game.js';
 import { createInput, createArah } from './input.js';
 import { KAMPUNG } from './tim.js';
-import { dariAlamat, pilihTim } from './pilih.js';
+import { dariAlamat, dariUlang, pilihTim, titipUlang } from './pilih.js';
+import { createPotret } from './potret.js';
 import { gambarLambang } from './lambang.js';
 import { lambang3d as lambang, lepasPentas } from './lambang3d.js';
 import { createSentuh, tombolPenuh } from './sentuh.js';
@@ -11,6 +12,7 @@ import { createSilat } from './silatfx.js';
 import { createRadar } from './radar.js';
 import { createPitch, createBlades, dustAt, maps } from './pitch.js';
 import { createKampung } from './kampung.js';
+import { ARENA, arenaSah } from './arena.js';
 import { createPenonton } from './penonton.js';
 import { createSquad, kostum, TEXTURES } from './players.js';
 import { createDust } from './fx.js';
@@ -28,7 +30,9 @@ import { createCommentator } from './komentar.js';
 import { createSuara } from './suara.js';
 import { createVersus } from './versus.js';
 import { bongkar } from './bongkar.js';
-import { RINGAN, cahayaRingan, createSiluet, hematCahaya, panggangLangit, panggangTanah } from './ringan.js';
+import { createFokus } from './fokus.js';
+import { createStudio } from './studio.js';
+import { RINGAN, cahayaRingan, createBayangan, hematCahaya, pcfAdaptif, panggangLangit, panggangTanah } from './ringan.js';
 import { createLaju, createMutu } from './mutu.js';
 import { jarum } from './pamungkas.js';
 import { catat, simpanKarier, targetLaga, teksTarget, tercapai, kemajuan, sebutanPercaya } from './karier.js';
@@ -37,7 +41,7 @@ const $ = (s) => document.querySelector(s);
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 const clamp = THREE.MathUtils.clamp, damp = THREE.MathUtils.damp, { min, max } = Math;
 
-const renderer = new THREE.WebGLRenderer({ antialias: !RINGAN, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: !RINGAN || ((navigator.hardwareConcurrency ?? 4) >= 6 && (navigator.deviceMemory ?? 4) >= 4), powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
 renderer.debug.checkShaderErrors = import.meta.env.DEV; // memeriksa galat shader menahan CPU; di versi jadi tidak perlu
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -62,7 +66,7 @@ tombolPenuh($('#penuh'), $('#penuhPilih'));
 
 // Kualitas menyesuaikan perangkat: resolusi turun bila fps rendah, naik lagi bila longgar.
 const maxRatio = Math.min(devicePixelRatio, 2);
-let sun = null; const mutu = RINGAN ? createMutu(Math.min(maxRatio, 1), 0.6, Math.min(maxRatio, 1.25)) : createMutu(Math.min(maxRatio, 1.5), 0.75, maxRatio), laju60 = createLaju();
+let sun = null; const mutu = RINGAN ? createMutu(Math.min(maxRatio, 1.15), 0.6, Math.min(maxRatio, 1.6)) : createMutu(Math.min(maxRatio, 1.5), 0.75, maxRatio), laju60 = createLaju();
 function resize() {
   renderer.setPixelRatio(mutu.ratio);
   renderer.setSize(innerWidth, innerHeight);
@@ -99,16 +103,15 @@ async function load() {
 }
 
 function start(a, baju, pilihan) {
-  if (RINGAN) cahayaRingan(); else hematCahaya();
+  if (RINGAN) cahayaRingan(); else { hematCahaya(); pcfAdaptif(); }
   Object.assign(a.tex, baju); TUNE.half = pilihan.babak; pasangSulit(pilihan.sulit);
-  const aniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 12);
-  const game = createGame(0, pilihan), kampung = createKampung(a.kampung, scene, aniso, renderer), warga = createPenonton(a.crowd), blades = createBlades(), lapangan = createPitch(a.color, a.normal, aniso), ruang = createAntariksa(), kejutan = createKejutan(scene); let melayang = false, sorot = false, calmRicuh = false; const film = {}, DIAM_P = {};
+  const aniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 12), tema = ARENA[arenaSah(pilihan.arena)];
+  const game = createGame(0, pilihan), kampung = createKampung(a.kampung, scene, aniso, renderer, tema), warga = createPenonton(a.crowd, tema), blades = createBlades(), lapangan = createPitch(a.color, a.normal, aniso, tema), ruang = createAntariksa(), kejutan = createKejutan(scene); let melayang = false, sorot = false, calmRicuh = false; const film = {}, DIAM_P = {};
   sun = kampung.sun;
   scene.add(kampung.root, warga.root, lapangan, blades, ruang.group);
-  const siluet = RINGAN ? createSiluet(game.players.length + 1 + game.warga.length + 1, kampung.arah) : null;
-  if (RINGAN) { sun.castShadow = false; panggangTanah(renderer, lapangan, [warga.bayangan], sun, a.color.rumput); warga.bayangan.visible = false; scene.add(lapangan, siluet.mesh); scene.background = panggangLangit(renderer, kampung.langit); }
+  if (RINGAN) { sun.castShadow = false; panggangTanah(renderer, lapangan, [warga.bayangan], sun, a.color.rumput, tema.langit); warga.bayangan.visible = false; scene.add(lapangan); scene.background = panggangLangit(renderer, kampung.langit); }
   const squad = createSquad(a.player, a.tex, a.strides, [...game.players, game.wasit, ...game.warga], aniso, game.tim), players = squad.list, radar = createRadar($('#radar'));
-  scene.add(squad.root);
+  scene.add(squad.root); const bayangan = RINGAN ? createBayangan(renderer, players, kampung.arah, lapangan) : null;
   const silat = createSilat(scene, [...game.players, game.wasit, ...game.warga]), laju = $('#laju'); let sisaLaju = 0;
   const ball = a.kampung.scene.getObjectByName('Ball');
   ball.castShadow = ball.receiveShadow = true;
@@ -135,9 +138,12 @@ function start(a, baju, pilihan) {
   const axis = new THREE.Vector3(), look = new THREE.Vector3(), eye = new THREE.Vector3(), headAt = new THREE.Vector3(), headNow = new THREE.Vector3();
   const dust = createDust(dustAt), toa = createCommentator($('#toa span'), Math.random, suara.ucap), steps = players.map(() => 0), jurus = createJurusFx(scene, ball);
   scene.add(dust.points);
-  const menu = createMenu(game, squad, suara, () => { last = 0; suara.jeda(false); keyboard.clear(); labelKamera(); }, (ubah) => V?.atur(ubah), sentuh);
-  $('#buka').addEventListener('click', () => { $('#buka').blur(); suara.jeda(!V); menu.tampil(); });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.buka && !e.repeat) { e.preventDefault(); keyboard.clear(); suara.jeda(!V); menu.tampil(); } });
+  // Mengulang dan keluar = memuat ulang halaman; asetnya sudah tersimpan di browser jadi hanya sekejap.
+  const keluar = () => location.replace(location.pathname), ulang = () => { if (titipUlang(pilihan)) location.reload(); else keluar(); }, lagi = () => (pilihan.versus || pilihan.karier ? keluar() : ulang());
+  const buka = (n) => { if (menu.buka) return; keyboard.clear(); suara.jeda(!V); menu.tampil(n); };
+  const menu = createMenu(game, squad, suara, () => { last = 0; suara.jeda(false); keyboard.clear(); labelKamera(); }, (ubah) => V?.atur(ubah), sentuh, { pilihan, foto: createPotret(renderer, scene, camera, squad), studio: (bantu) => createStudio(renderer, scene, squad, { num: game.kunci ? game.players[game.me].num : 10, ...bantu }), tikus: () => tikus, usai: () => usai, ulang, keluar, kamera: () => labelKamera() });
+  $('#buka').addEventListener('click', () => { $('#buka').blur(); buka(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.buka && !e.repeat) { e.preventDefault(); buka(); } if (e.code === 'KeyT' && !menu.buka && !e.repeat && !e.metaKey && !e.ctrlKey) buka('taktik'); });
   const labelKamera = () => setText($('#namaKamera'), KAMERA[menu.kamera].nama); labelKamera();
   addEventListener('keydown', (e) => { if (e.code !== 'KeyN' || e.repeat || menu.buka || !game.kunci || e.metaKey || e.ctrlKey) return; menu.gantiKamera(e.shiftKey ? -1 : 1); labelKamera(); umumkan(KAMERA[menu.kamera].nama, 1.1, 1, 'jurus'); });
   addEventListener('keydown', (e) => { if (e.code !== 'KeyM' || e.repeat || menu.buka || e.metaKey || e.ctrlKey) return; suara.atur({ senyap: !suara.senyap }); umumkan(suara.senyap ? 'Suara mati' : 'Suara nyala', 1, 1, 'jurus'); });
@@ -149,16 +155,16 @@ function start(a, baju, pilihan) {
   const namaJurus = { jurus: PAMUNGKAS[kita.jurus].nama, jurus2: PAMUNGKAS[kita.jurus2].nama };
   setText($('#jurus'), PAMUNGKAS[kita.jurus].nama); setText($('#jurus2'), PAMUNGKAS[kita.jurus2].nama); setText($('#jurusLawan'), PAMUNGKAS[sebelah.jurus].nama); $('#hud').classList.toggle('legenda', game.kunci);
   toa.say('mulai');
-  // ponytail: main lagi = memuat ulang halaman; aset sudah tersimpan di browser jadi hanya sekejap.
-  $('#lagi').addEventListener('click', () => location.reload());
-  addEventListener('keydown', (e) => { if (e.key === 'Enter' && !$('#lagi').hidden && !menu.buka) location.reload(); });
+  if (pilihan.karier) setText($('#lagi'), 'Lanjutkan karier (Enter)');
+  $('#lagi').addEventListener('click', lagi);
+  addEventListener('keydown', (e) => { if (e.key === 'Enter' && !$('#lagi').hidden && !menu.buka) lagi(); });
   const V = pilihan.versus ? createVersus(game, pilihan.versus) : null, tunggu = $('#tunggu');
   let last = 0, frames = 0, time = 0, focus = 0, depth = 0, cine = 0, scored = false, shake = 0, freeze = 0, usai = false; const geser = { x: 0, z: 0 }, DIAM_DI = { x: 0, y: 0, z: 0, puntir: 0 }, arah = createArah(), mata = { on: false, yaw: 0, pitch: 0, x: 0, y: 1.6, z: 0 }, ekor = { on: false, yaw: 0, desak: 0 };
-  const hudL = game.kunci && createHudLegenda(scene, camera, game, players), membidik = () => game.kunci && menu.kamera === 'bebas' && !usai && !menu.buka, tetikus = pasangBidik(renderer.domElement, keyboard, ekor, membidik, () => { if (!usai && !menu.buka) { keyboard.clear(); suara.jeda(true); menu.tampil(); } });
+  const hudL = game.kunci && createHudLegenda(scene, camera, game, players), membidik = () => game.kunci && menu.kamera === 'bebas' && !usai && !menu.buka, tetikus = pasangBidik(renderer.domElement, keyboard, ekor, membidik, () => { if (!usai && !menu.buka) buka(); });
   // Mouse dan trackpad: titik di lapangan di bawah penunjuk, dan cincin kecil yang menandainya.
   const sinar = new THREE.Vector3(), tandaTikus = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.46, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffc61a, transparent: true, opacity: 0.85, depthWrite: false })); tandaTikus.visible = false; tandaTikus.renderOrder = 2; scene.add(tandaTikus);
-  const tikus = pasangTetikus(renderer.domElement, keyboard, game, { mac, aktif: () => !membidik() && !usai && !menu.buka && !sentuh.aktif, tanah(px, py) { const r = renderer.domElement.getBoundingClientRect(); sinar.set((px - r.x) / r.width * 2 - 1, 1 - (py - r.y) / r.height * 2, 0.5).unproject(camera).sub(camera.position); if (sinar.y > -1e-3) return null; const k = -camera.position.y / sinar.y; return { x: clamp(camera.position.x + sinar.x * k, -HALF_X - 3, HALF_X + 3), z: clamp(camera.position.z + sinar.z * k, -HALF_Z - 3, HALF_Z + 3) }; } });
-  const pilihTikus = $('#tetikus'); pilihTikus.checked = tikus.boleh; pilihTikus.addEventListener('change', () => tikus.atur(pilihTikus.checked));
+  const garisTikus = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.07).rotateX(-Math.PI / 2).translate(0.5, 0, 0), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.4, depthWrite: false })); garisTikus.renderOrder = 2; garisTikus.visible = false; scene.add(garisTikus); const WARNA_TIKUS = { '': 0xffc61a, teman: 0x5dff8f, lawan: 0xff3b26, tembak: 0xff8a1a };
+  const tikus = pasangTetikus(renderer.domElement, keyboard, game, { mac, aktif: () => !membidik() && !usai && !menu.buka && !sentuh.aktif, tanah(px, py) { const r = renderer.domElement.getBoundingClientRect(); sinar.set((px - r.x) / r.width * 2 - 1, 1 - (py - r.y) / r.height * 2, 0.5).unproject(camera).sub(camera.position); if (sinar.y > -1e-3) return null; const di = (y) => { const k = (y - camera.position.y) / sinar.y; return { x: clamp(camera.position.x + sinar.x * k, -HALF_X - 3, HALF_X + 3), z: clamp(camera.position.z + sinar.z * k, -HALF_Z - 3, HALF_Z + 3) }; }; return { ...di(0), badan: di(1.1) }; } });
   let ikut = null; // arah pandang kamera yang mengikuti pemain dari belakang atau dari matanya; null = kamera dari sisi lapangan
   const view = { fov: 29 }; let rapat = 1;
   // Kartu di tangan kanan wasit: selembar karton yang selalu menghadap kamera.
@@ -224,7 +230,7 @@ function start(a, baju, pilihan) {
     const P = game.pamungkas, bar = P?.bar; sisaJitu = bar && !P.lepas ? 0.45 : sisaJitu - dt; jitu.classList.toggle('on', sisaJitu > 0);
     if (!bar) return;
     if (!P.lepas) jitu.style.setProperty('--x', (bar.mutu ? bar.x : jarum(P.t)).toFixed(4));
-    jitu.className = `${sisaJitu > 0 ? 'on ' : ''}${bar.mutu}`;
+    const dua = P.jenis !== game.jurus[P.by.team], tombol = `${dua ? 'H' : 'Enter'} lagi saat garis di hijau`; jitu.className = `${sisaJitu > 0 ? 'on ' : ''}${bar.mutu}${dua ? ' kedua' : ''}`; if (jitu.dataset.tombol !== tombol) jitu.dataset.tombol = tombol;
   }
 
   // Kabar wasit di tengah layar; yang penting (rank) tidak tertimpa yang biasa.
@@ -284,25 +290,33 @@ function start(a, baju, pilihan) {
     if (p.move === 'fly' && p.moveT < JURUS[p.jurus].turun && p.moveT + dt >= JURUS[p.jurus].turun) dust.puff(p.x, p.z, p.jurus === 'dropkick' ? 1.7 : 1.1);
   }
 
+  const lensa = RINGAN ? null : createFokus(renderer); let bukaan = 0, fokusJarak = 10;
   // now: waktu penyegaran layar dari browser, bukan jam saat kode berjalan, supaya jarak antarbingkai rata.
   function frame(now) {
     const real = last ? (now - last) / 1000 : 0;
     last = now; adapt(real);
-    if (!real || (menu.buka && !V)) return; // versus: laga jalan terus selama menu terbuka
+    if (menu.studio) { menu.studio.gambar(real); if (!V) return; } if (menu.tembus && !V) return pratinjau(real); if (!real || (menu.buka && !V)) return; // versus: laga jalan terus selama menu terbuka
     if (V) { const kabar = usai ? '' : V.status(); setText(tunggu, kabar); tunggu.hidden = !kabar; if (V.putus && $('#lagi').hidden) { setText($('#lagi'), 'Kembali ke beranda'); $('#lagi').hidden = false; } if (kabar && frames > 2) { if (!V.putus) V.denyut(); return; } if (V.tamu) freeze = 0; }
     freeze -= real; // benturan keras: waktu nyaris berhenti sekejap
     tick(laju60(Math.min(real, 1 / 20)) * (freeze > 0 ? 0.12 : 1), keyboard.read(performance.now()));
+  }
+
+  // Halaman kamera di menu jeda: laga berhenti, tetapi sudut dan jaraknya langsung terlihat.
+  function pratinjau(dt) {
+    const you = game.players[game.me], kam = game.kunci ? menu.kamera : '', pov = kam === 'mata'; players[game.me].mata(pov);
+    if (pov) mataCamera(dt, you); else if (kam) view.fov = kameraLegenda(kam, ekor, dt, you, ball.position, game.owner === you, menu.jarak, camera.aspect, eye, look); else gameCamera(dt);
+    camera.position.copy(eye); camera.lookAt(look); camera.fov = view.fov; camera.near = pov ? 0.09 : 0.3; camera.updateProjectionMatrix(); kampung.hideNear(!kam, true); warga.hideNear(!kam); renderer.render(scene, camera);
   }
 
   function tick(dt, input) {
     time += dt;
     const manual = ikut === ekor && ekor.pegang > 0 && menu.kamera === 'bebas';
     if (manual) input = { ...input, tuju: [Math.cos(ekor.yaw), Math.sin(ekor.yaw)], bidik: titikBidik(eye, look) };
-    if (!manual) input = tikus.baca(input, !ikut); tandaTikus.visible = tikus.nyala && !!input.titik; if (tandaTikus.visible) tandaTikus.position.set(input.titik.x, 0.05, input.titik.z);
+    if (!manual) input = tikus.baca(input, !ikut); tandaTikus.visible = tikus.nyala && !!input.titik; garisTikus.visible = tandaTikus.visible; if (tandaTikus.visible) { const me = game.players[game.me], T = input.titik, gx = T.x - me.x, gz = T.z - me.z, w = WARNA_TIKUS[input.tanda]; tandaTikus.position.set(T.x, 0.05, T.z); tandaTikus.material.color.set(w); tandaTikus.scale.setScalar(1 + 0.1 * Math.sin(time * 6)); garisTikus.material.color.set(w); garisTikus.position.set(me.x, 0.045, me.z); garisTikus.rotation.y = Math.atan2(-gz, gx); garisTikus.scale.x = max(0.01, Math.hypot(gx, gz) - 0.4); }
     if (ikut && (input.x || input.z)) { const [x, z] = arah(input.x, input.z, ikut.yaw, manual); input = { ...input, x, z }; } else arah(0, 0, 0);
     // Langkah kecil supaya bola cepat tidak menembus kiper saat fps rendah.
     const n = Math.ceil(dt * 60 - 0.01) || 1;
-    const arahSaja = ({ x, z, sprint }) => ({ x, z, sprint }), B = V && !V.tamu ? V.baca() : undefined;
+    const arahSaja = ({ x, z, sprint, kadar }) => ({ x, z, sprint, kadar }), B = V && !V.tamu ? V.baca() : undefined;
     if (V?.tamu) V.maju(dt, input); else if (!V || !V.status()) { for (let i = 0; i < n; i++) step(game, i ? arahSaja(input) : input, dt / n, undefined, B && i ? arahSaja(B) : B); V?.kirim(dt); }
 
     game.events.splice(0).forEach(react);
@@ -367,11 +381,12 @@ function start(a, baju, pilihan) {
     sasaran.visible = !!tuju && !close; jatuh.visible = !!(tuju || terbang) && !close;
     if (tuju) sasaran.position.set(tuju.to.x, 0.04, tuju.to.z);
     if (jatuh.visible) jatuh.position.set((tuju || terbang).x, 0.04, (tuju || terbang).z);
+    if (close) tandaTikus.visible = garisTikus.visible = false;
     const siaran = !close && !ikut, cx = ikut ? you.x + Math.cos(ikut.yaw) * 14 : look.x, cz = ikut ? you.z + Math.sin(ikut.yaw) * 14 : look.z;
     blades.visible = !siaran && !RINGAN; marker.visible = siaran || belakang; arrow.visible = siaran; kampung.hideNear(siaran, !close); warga.hideNear(siaran); kampung.follow(cx, cz);
     if (close) blades.userData.center.set(look.x, look.z); else if (ikut) blades.userData.center.set(you.x + Math.cos(ikut.yaw) * 2.6, you.z + Math.sin(ikut.yaw) * 2.6);
 
-    if (siluet) { [...game.players, game.wasit, ...game.warga].forEach((p, i) => { if (p.aktif === false || !players[i].root.parent.visible) { siluet.taruh(i, 0, 0, 0); return; } players[i].head.getWorldPosition(axis); siluet.taruh(i, p.x, p.z, axis.y + 0.12); }); siluet.taruh(siluet.mesh.count - 1, ball.position.x, ball.position.z, 0.2, 0.3, max(0, ball.position.y - BALL_R)); siluet.selesai(); siluet.mesh.visible = !angkasa; }
+    if (bayangan && !angkasa) { scene.updateMatrixWorld(); const orang = [...game.players, game.wasit, ...game.warga]; bayangan.gambar((i) => orang[i].aktif !== false && players[i].root.parent.visible, ball.position, cx, cz, siaran); }
     camera.updateMatrixWorld(); hudL && hudL.update({ tampak: !close && !!kam && !usai, pegang: manual, kunci: tetikus.terkunci(), mouse: menu.kamera === 'bebas' && !sentuh.aktif, eye, look });
     silat.update(dt, game, players, !!V, close); sisaLaju -= dt; laju.classList.toggle('on', sisaLaju > 0 && !close);
     setText($('#you'), String(game.score[0])); setText($('#foe'), String(game.score[1]));
@@ -387,21 +402,23 @@ function start(a, baju, pilihan) {
     setText($('#pukul'), rebah ? 'Hajar' : 'Pukul'); setText($('#tendang'), rebah ? 'Injak' : 'Tendang lawan');
     if (target) { const maju = kemajuan(target, game.statku); setText(tugas, `${teksTarget(target)}${maju ? ` (${maju})` : ''}`); tugas.classList.toggle('kena', tercapai(target, { skor: game.score, nilai: game.nilai, stat: game.statku })); }
     setText($('#nama'), `${you.num} ${players[game.me].nama}`); $('#tenaga').value = you.energy; $('#stamina').value = you.stamina; $('#stamina').classList.toggle('parah', you.stamina < 0.4); $('#kondisi').value = you.darah; $('#kondisi').classList.toggle('parah', you.darah < 0.35); if (V) { $('#nyawa').hidden = false; $('#nyawa').ariaLabel = `Nyawa: ${you.nyawa}`; setText($('#nyawa'), '♥'.repeat(max(0, you.nyawa)) + '♡'.repeat(max(0, TUNE.nyawa - you.nyawa))); }
-    $('#ki').classList.toggle('penuh', ki >= 1); $('#ki').classList.toggle('kedua', ki >= KEDUA); $('#kikita').value = ki; $('#kikedua').value = min(1, ki / KEDUA); setText($('#tombolJurus'), ki >= 1 ? 'Enter' : '3');
-    sentuh.konteks({ serang: punya, ki, ki2: ki / KEDUA, bar: !!game.pamungkas?.bar && !game.pamungkas.lepas && !game.pamungkas.bar.mutu, ganti: { ...namaJurus, ...(rebah && { pukul: 'Hajar', sepak: 'Injak' }), ...(game.kunci && punya && !bola && { oper: 'Minta bola' }) } }); $('#kilawan').value = game.ki[1];
+    $('#ki .satu').classList.toggle('siap', ki >= 1); $('#ki .dua').classList.toggle('siap', ki >= KEDUA); $('#kikita').value = ki; $('#kikedua').value = min(1, ki / KEDUA);
+    sentuh.konteks({ jeda: busy, serang: punya, ki, ki2: ki / KEDUA, bar: !!game.pamungkas?.bar && !game.pamungkas.lepas && !game.pamungkas.bar.mutu, ganti: { ...namaJurus, ...(rebah && { pukul: 'Hajar', sepak: 'Injak' }), ...(game.kunci && punya && !bola && { oper: 'Minta bola' }) } }); $('#kilawan').value = game.ki[1];
     if (game.kunci) { setText($('#nilai'), game.nilai.toFixed(1).replace('.', ',')); setText($('#c1'), bola ? 'Oper' : 'Minta bola'); setText($('#c2'), 'Tahan: jaga'); }
     camera.updateMatrixWorld(); showJitu(dt); showPower(input.hold, game.owner?.keeper && game.owner.team === 0 ? game.owner : you);
     if (frames++ % (RINGAN ? 6 : 3) === 0) radar(game, focus, ikut ? ikut.yaw : null); // peta kecil cukup 20-40 kali per detik
-    renderer.render(scene, camera);
+    // Kedalaman bidang: hanya di selebrasi dan jurus. Bidang tajamnya mengikuti titik yang dilihat kamera, dan bukaannya melebar pelan supaya tidak tersentak.
+    const mauBuka = lensa && menu.fokus && close && !calm.matches ? (angkasa ? 0.35 : 1) : 0; bukaan = mauBuka ? damp(bukaan, mauBuka, 5, dt) : 0; const jauhTuju = camera.position.distanceTo(look); fokusJarak = bukaan < 0.05 ? jauhTuju : damp(fokusJarak, jauhTuju, 9, dt);
+    if (menu.studio) return; if (bukaan) lensa.gambar(scene, camera, fokusJarak, bukaan); else renderer.render(scene, camera);
   }
   // Semua shader yang mungkin muncul (jurus, efek pukulan, selebrasi) disiapkan sekarang, bukan saat pertama kali tampil di tengah laga.
-  renderer.compile(scene, camera);
+  renderer.compile(scene, camera); lensa?.gambar(scene, camera, 10, 1);
   renderer.setAnimationLoop(frame);
-  if (import.meta.env.DEV) window.dev = { silat, sentuh, suara, game, menu, jurus, ball, squad, scene, camera, renderer, players, kampung, warga, view, stop: () => renderer.setAnimationLoop(null), tick, composer: { render: () => renderer.render(scene, camera) }, get ratio() { return mutu.ratio; } };
+  if (import.meta.env.DEV) window.dev = { silat, sentuh, suara, game, menu, jurus, ball, squad, scene, camera, renderer, players, kampung, warga, view, stop: () => renderer.setAnimationLoop(null), tick, composer: { render: (f = 0, b = 0) => (b ? lensa.gambar(scene, camera, f, b) : renderer.render(scene, camera)) }, get ratio() { return mutu.ratio; } };
   $('#loading').remove(); lepasPentas();
 }
 
-const aset = load(), siap = dariAlamat(), pilihan = siap ? Promise.resolve(siap) : pilihTim($('#pilih'), aset, suara, sentuh);
+const aset = load(), siap = dariAlamat() || dariUlang(), pilihan = siap ? Promise.resolve(siap) : pilihTim($('#pilih'), aset, suara, sentuh);
 Promise.all([aset, pilihan.then((p) => muatKostum(p.tim)), pilihan]).then((a) => start(...a)).catch((e) => {
   console.error(e);
   setText($('#loading p'), 'Aset gagal dimuat. Muat ulang halaman untuk mencoba lagi.');

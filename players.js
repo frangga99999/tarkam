@@ -6,6 +6,8 @@ import { createMotion, readClips } from './gerak.js';
 import { bahanPemain, ACUAN } from './bahan.js';
 import { RINGAN } from './ringan.js';
 import { KAMPUNG, WASIT, rupaPemain } from './tim.js';
+import { campur, pasangEkspresi, raut } from './ekspresi.js';
+import { jangkau } from './ik.js';
 import { createEyes, reshape, strandGeometry, strandMaterial } from './face.js';
 
 export const TEXTURES = [...(RINGAN ? [] : ['player_normal', 'face_normal']), 'player_data', 'face_data', 'face0', 'face1', 'face2', 'face3', 'face4'];
@@ -82,13 +84,13 @@ export function createSquad(gltf, tex, strides, players, anisotropy, tim) {
     jauh[s] = mergeGeometries([polos, petakan(jala[`jauh_hair${s}`].geometry, inti.peta)]); if (!RINGAN) helai[s] = strandGeometry(jala[`hair${s}`], s);
   }
 
-  function createPlayer({ team, keeper, num }, index) {
+  function createPlayer({ team, keeper, num, studio }, index) {
     const [nama, tinggi, lebar, kulit, wajah, gaya, warna, b1, b2, sepatu, kaus, manset, balut] = rupaPemain(team === 2 ? -1 : team === 3 ? (tim[1] + 1 + num % 4) % 6 : tim[team], team === 3 ? num * 2 + 1 : num), k = tinggi / TINGGI, kit = team === 2 ? 4 : team === 3 ? [1, 3, 0, 2][num % 4] : team + (keeper ? 2 : 0); // tim 3: warga, berbaju kampung tanpa nomor
     // Skala dipasang di luar gerak: gerak bekerja dalam ukuran badan baku, jadi telapak tetap menapak tepat setelah diperkecil.
     const ukuran = new THREE.Group(), body = rig.clone(); ukuran.scale.set(k * lebar, k, k * lebar); ukuran.add(body); root.add(ukuran);
     const tint = linear(KULIT[kulit]), hair = linear(RAMBUT[warna]), [u, v] = team === 3 ? sel(2, 1) : sel(team, num), acak = ((index * 7919) % 101) / 101;
     const uKulit = new THREE.Vector3(tint.r / ACUAN.kulit.r, tint.g / ACUAN.kulit.g, tint.b / ACUAN.kulit.b), pirang = warna === 4;
-    const bahan = bahanPemain(tex, nomor, { kit: kits[kit], wajah: tex[`face${wajah}`], sarung: keeper, uKulit, uSel: new THREE.Vector2(u, 5 - v), uDebu: new THREE.Vector2(0.6 + 0.9 * acak, 0.6 + 1.2 * ((acak * 3.7) % 1)),
+    const bahan = bahanPemain(tex, nomor, { kit: kits[kit], wajah: tex[`face${wajah}`], sarung: keeper, studio, uKulit, uSel: new THREE.Vector2(u, 5 - v), uDebu: new THREE.Vector2(0.6 + 0.9 * acak, 0.6 + 1.2 * ((acak * 3.7) % 1)),
       uRambut: new THREE.Vector3(hair.r / ACUAN.rambut.r, hair.g / ACUAN.rambut.g, hair.b / ACUAN.rambut.b), uSepatu: linear(SEPATU[sepatu]), uTinta: linear(baju[kit].tinta[0]), uTepi: linear(baju[kit].tinta[1]), uManset: linear(baju[kit].manset), uGaya: new THREE.Vector4(manset, kaus, balut, 0), uKain: new THREE.Vector4(0, 0, acak * 6, 0), uAyun: new THREE.Vector3(), uBadan: new THREE.Vector3(...PERAWAKAN[team === 2 ? 4 : team === 3 ? [2, 0, 4, 3, 1, 2][num - 1] : keeper ? 1 : lebar > 1.025 ? (acak > 0.5 ? 1 : 2) : lebar < 0.975 ? 3 : (index * 7) % 5 === 0 ? 1 : 0]) });
     const motion = createMotion(body, clips, strides, index), tulang = (nama) => body.getObjectByName(nama), rangka = new THREE.Skeleton(inti.nama.map(tulang), inti.balik);
     const pasang = (geometry, material, sk, induk = body) => { const m = new THREE.SkinnedMesh(geometry, material); m.bind(sk, new THREE.Matrix4()); m.boundingSphere = bola; m.castShadow = m.receiveShadow = true; induk.add(m); return m; };
@@ -97,12 +99,12 @@ export function createSquad(gltf, tex, strides, players, anisotropy, tim) {
     // Dari jauh hanya rangka inti yang tergambar: jari, ujung kain, dan ototnya tidak perlu dihitung letaknya di dunia.
     const perlu = new Set(); for (const o of [...rangka.bones, motion.head, ...motion.feet, ...motion.hands]) for (let b = o; b && b !== body; b = b.parent) perlu.add(b);
     const rantingan = []; akar.traverse((b) => { if (b.isBone && !perlu.has(b) && perlu.has(b.parent)) rantingan.push(b); }); const hemat = (ya) => { for (const b of rantingan) if (ya) b.updateMatrixWorld = diamkan; else delete b.updateMatrixWorld; }; hemat(true);
-    const far = pasang(jauh[gaya], bahan, rangka), p = {}, bolaKaki = {}; let near = null, dekat = false, mood = 0;
+    const far = pasang(jauh[gaya], bahan, rangka), p = {}, bolaKaki = {}; let near = null, dekat = false, jam = index * 1.7;
 
     // Jala penuh, mata, dan helai rambut dibuat saat pertama kali didekati.
     function rinci() {
       const g = new THREE.Group(), sk = new THREE.Skeleton(skeleton.bones.map((b) => tulang(b.name)), skeleton.boneInverses); body.add(g);
-      pasang(jala.Body.geometry, bahan, sk, g); const kepalaku = [], face = pasang(reshape(jala.Face.geometry, [...BENTUK[b1], ...BENTUK[b2]]), bahan, sk, g);
+      pasang(jala.Body.geometry, bahan, sk, g); const kepalaku = [], face = pasang(pasangEkspresi(reshape(jala.Face.geometry, [...BENTUK[b1], ...BENTUK[b2]]), jala.Face.geometry), bahan, sk, g);
       const eyes = createEyes(IRIS[index % 3], tint.clone().multiplyScalar(0.85)), kepala = new THREE.Group(), i = skeleton.bones.findIndex((b) => b.name === 'head'); kepala.add(eyes.group);
       kepalaku.push(face); if (gaya >= 0) { const r = pasang(jala[`hair${gaya}`].geometry, bahan, sk, g); r.castShadow = false; kepalaku.push(r); if (!RINGAN) kepala.add(new THREE.Mesh(helai[gaya], strandMaterial(pirang ? '#c99a52' : RAMBUT[warna]))); }
       for (const o of [g, kepala]) o.traverse((m) => { m.frustumCulled = false; }); // hanya tampil saat dekat, jadi tidak perlu disaring
@@ -121,23 +123,53 @@ export function createSquad(gltf, tex, strides, players, anisotropy, tim) {
       }
       dada.lalu = [x, y, z];
     }
+    // Sundulan: selama melayang badan digeser halus supaya kening bertemu bola tepat saat klipnya memukul, dan kepala menoleh ke bola. Hanya tampilan; aturan memakai letak aslinya.
+    const temu = { id: -1, kena: false, vx: 0, vz: 0, o: new THREE.Vector3(), v: new THREE.Vector3(), mau: new THREE.Vector3(), putar: 0 }, dahi = new THREE.Vector3(), kPala = tulang('head'), qp = new THREE.Quaternion(), qy = new THREE.Quaternion(), TEGAK = new THREE.Vector3(0, 1, 0);
+    function temui(q, ball, dt) {
+      const st = motion.state, aksi = /^(header|sundul)/.test(st.once || ''), T = st.once === 'sundulterbang' ? 0.22 : 0.28, sisa = T - st.t;
+      if (aksi && temu.id !== q.actionId) Object.assign(temu, { id: q.actionId, kena: false, vx: ball.vx, vz: ball.vz });
+      if (aksi && Math.hypot(ball.vx - temu.vx, ball.vz - temu.vz) > 4) temu.kena = true; temu.vx = ball.vx; temu.vz = ball.vz;
+      let yaw = 0; if (aksi && !temu.kena && sisa > -0.12) {
+        const h = Math.max(0, sisa), w = THREE.MathUtils.smoothstep(st.t, 0, T * 0.75); body.updateMatrixWorld(true); kPala.getWorldPosition(dahi); dahi.y += 0.1 * k;
+        temu.mau.set(ball.x + ball.vx * h, ball.y + ball.vy * h - 4.9 * h * h, ball.z + ball.vz * h).sub(dahi); temu.mau.x -= q.vx * h; temu.mau.z -= q.vz * h; if (h > 0.08) temu.mau.y = 0; // tinggi kepala baru bisa dinilai menjelang puncak lompatan
+        const d = temu.mau.length(); if (d > 1.7) temu.mau.setScalar(0); else temu.mau.multiplyScalar(Math.max(0, d - 0.2) / (d || 1)); const m = Math.hypot(temu.mau.x, temu.mau.z); if (m > 0.75) { temu.mau.x *= 0.75 / m; temu.mau.z *= 0.75 / m; } temu.mau.y = THREE.MathUtils.clamp(temu.mau.y, -0.22, 0.2); temu.mau.multiplyScalar(w);
+        const rel = Math.atan2(ball.x - q.x, ball.z - q.z) - st.yaw; yaw = THREE.MathUtils.clamp(Math.atan2(Math.sin(rel), Math.cos(rel)), -0.7, 0.7) * w;
+      } else temu.mau.setScalar(0);
+      temu.putar = THREE.MathUtils.damp(temu.putar, yaw, 14, dt); const g = temu.mau.lengthSq() > 0 ? 34 + 50 * THREE.MathUtils.smoothstep(0.14 - sisa, 0, 0.12) : 9; // mendekat cepat, kembali pelan sesudah mendarat
+      for (const s of 'xyz') { const e = Math.exp(-g * dt), a = temu.o[s] - temu.mau[s], b = (temu.v[s] + g * a) * dt; temu.o[s] = temu.mau[s] + (a + b) * e; temu.v[s] = (temu.v[s] - g * b) * e; }
+      if (temu.o.lengthSq() < 1e-6 && Math.abs(temu.putar) < 0.005) return;
+      const s = k * lebar; body.position.x += temu.o.x / s; body.position.y += temu.o.y / k; body.position.z += temu.o.z / s;
+      if (Math.abs(temu.putar) > 0.005) { kPala.parent.getWorldQuaternion(qp); kPala.quaternion.premultiply(qy.setFromAxisAngle(TEGAK.set(0, 1, 0).applyQuaternion(qp.invert()), temu.putar)); }
+    }
+    // Two-bone IK lengan: tangan kiper ditarik ke bola yang lewat dalam jangkauan, dan tinju ke rahang lawan yang memang hampir dikenainya. Klipnya memberi gaya, IK memberi ketepatan.
+    const tangan = ['L', 'R'].map((s) => ['arm', 'fore', 'hand'].map((b) => tulang(b + s))), raihan = [0, 0], tuju = new THREE.Vector3(), pangkal = new THREE.Vector3();
+    function raih(q, ball, dt, korban) {
+      const kiper = q.keeper && !q.hold && (q.dive > 0 || q.move === 'tangkap' || /^(catch|dive|terbang|lompat|pungut)/.test(motion.state.once || '')), tinju = !kiper && korban && q.move === 'punch';
+      for (let i = 0; i < 2; i++) {
+        let mau = 0; if (kiper || tinju) {
+          tangan[i][2].updateWorldMatrix(true, false); pangkal.setFromMatrixPosition(tangan[i][2].matrixWorld); if (kiper) tuju.set(ball.x, ball.y, ball.z); else { korban.getWorldPosition(tuju); tuju.y += 0.07; }
+          const d = pangkal.distanceTo(tuju); mau = kiper ? 1 - THREE.MathUtils.smoothstep(d, 0.35, 0.95) : (1 - THREE.MathUtils.smoothstep(d, 0.20, 0.42)) * 0.85;
+          tuju.add(pangkal.sub(tuju).normalize().multiplyScalar(kiper ? 0.17 : 0.19)); // pergelangan berhenti sebelum bola atau wajah: telapak dan kepalan mengisi sisanya
+        }
+        raihan[i] = THREE.MathUtils.damp(raihan[i], mau, mau > raihan[i] ? 30 : 12, dt); if (mau > 0.01) jangkau(...tangan[i], tuju, Math.min(raihan[i], mau));
+      }
+    }
     return {
-      nama, root: body, state: motion.state, head: motion.head, feet: motion.feet, hands: motion.hands, scale: k,
+      nama, tulang, bahan, tangan, kaki: ['L', 'R'].map((s) => ['thigh', 'shin', 'foot'].map((b) => tulang(b + s))), get dekat() { return near; }, root: body, state: motion.state, head: motion.head, feet: motion.feet, hands: motion.hands, scale: k,
       siapkan() { if (near) return false; near = rinci(); near.show(false); return true; }, // dicicil di sela laga, supaya selebrasi tidak tersentak
       mata(on) { this.pov = on; if (on || near) { if (!near) { near = rinci(); near.show(dekat); } near.mata(on); } }, // melihat dari mata pemain ini
       show(on) { if (on === dekat) return; dekat = on; if (on) near ??= rinci(); near.show(on); far.visible = !on; akar.visible = on; hemat(!on); },
       geser: { x: 0, y: 0, z: 0, puntir: 0 }, // selisih letak bola yang digiring dari letak hitungan aturan
       geserkan(q, dt) { const s = k * lebar; body.position.x += q.vx / s * dt; body.position.z += q.vz / s * dt; },
-      update(q, ball, dt, lod, bawa) {
+      update(q, ball, dt, lod, bawa, korban = null, wajah = null) {
         const s = k * lebar; Object.assign(p, q); p.jaga = bawa ? jaga : null; p.bawa = bawa && !(q.gocek && ball.y > 0.6); p.x = q.x / s; p.z = q.z / s; p.vx = q.vx / s; p.vz = q.vz / s; bolaKaki.x = ball.x / s; bolaKaki.y = ball.y / k; bolaKaki.z = ball.z / s;
-        motion.update(p, bolaKaki, dt, dekat ? 0 : lod); this.geser.x = motion.state.bx * s; this.geser.z = motion.state.bz * s; this.geser.y = motion.state.by * k; this.geser.puntir = motion.state.puntir;
+        motion.update(p, bolaKaki, dt, dekat ? 0 : lod); this.geser.x = motion.state.bx * s; this.geser.z = motion.state.bz * s; this.geser.y = motion.state.by * k; this.geser.puntir = motion.state.puntir; temui(q, ball, dt); raih(q, ball, dt, korban);
         const K = bahan.userData.uKain.value, cepat = Math.min(1, Math.hypot(q.vx, q.vz) / 7.5); K.x = THREE.MathUtils.damp(K.x, q.move ? Math.max(cepat, 0.7) : cepat, 6, dt); K.y = THREE.MathUtils.damp(K.y, Math.sin(motion.state.phase * 2 * Math.PI) * K.x, 14, dt); K.z = (K.z + dt * (0.8 + 11 * K.x)) % 628.3; K.w = Math.min(1, Math.max(0, (1 - (q.stamina ?? 1)) * 1.8)); // kain: laju, ayunan, angin, keringat
         ayunkan(bahan.userData.uAyun.value, K, dt);
-        mood = THREE.MathUtils.damp(mood, q.action === 'celebrate' ? 1 : q.action === 'dejected' ? -0.55 : -0.7 * (q.sakit || 0), 5, dt);
         if (!dekat) return;
         // Mata menutup sisa sudut yang tidak dicapai leher.
         const st = motion.state, rel = Math.atan2(ball.x - q.x, ball.z - q.z) - st.yaw, sisa = Math.atan2(Math.sin(rel), Math.cos(rel)) - st.look, calm = q.action !== 'dejected';
-        near.eyes.update(dt, calm ? THREE.MathUtils.clamp(sisa, -0.42, 0.42) : 0, calm ? 0.03 : 0.12); near.face.morphTargetInfluences[0] = mood;
+        near.eyes.update(dt, calm ? THREE.MathUtils.clamp(sisa, -0.42, 0.42) : 0, calm ? 0.03 : 0.12); const W = near.face.morphTargetInfluences; campur(W, wajah ?? raut(q, cepat, jam += dt), dt); bahan.userData.uMulut.value = W[1];
       },
     };
   }
@@ -146,6 +178,8 @@ export function createSquad(gltf, tex, strides, players, anisotropy, tim) {
   return {
     root, list, nama: (team, num) => rupaPemain(tim[team], num)[0],
     focus(index) { fokus = index; },
+    // Potret untuk papan taktik: badan sementara di luar lapangan, dilepas sesudah difoto.
+    model(num, induk, studio = false) { const o = createPlayer({ team: 0, num, keeper: num === 1 || num === 12, studio }, num), q = { ...players[0], x: 0, z: 0, dx: 0.32, dz: 0.95, vx: 0, vz: 0, move: '', action: '', hold: false, stamina: 1, sakit: 0 }; induk.add(o.root.parent); o.show(true); const bola = { x: 3, y: 1.2, z: 9, vx: 0, vz: 0 }; for (let i = 0; i < 30; i++) o.update(q, bola, 1 / 30, 0, false); return { o, q, bola, lepas() { induk.remove(o.root.parent); o.root.traverse((m) => { if (m.isSkinnedMesh) { m.skeleton.dispose(); m.material.dispose(); } }); } }; },
     // Pergantian pemain: orang baru masuk di tempat yang sama dengan rupa, nama, dan nomornya sendiri.
     ganti(i) { const lama = list[i]; root.remove(lama.root.parent); lama.root.traverse((m) => { if (m.isSkinnedMesh) { m.skeleton.dispose(); m.material.dispose(); } }); list[i] = createPlayer(players[i], i); },
     update(game, dt, camera) {
@@ -157,7 +191,8 @@ export function createSquad(gltf, tex, strides, players, anisotropy, tim) {
         titik.set(players[i].x, 1, players[i].z).project(camera);
         const tampak = Math.abs(titik.x) < 1.15 && Math.abs(titik.y) < 1.3 && titik.z < 1; tunda[i] += dt;
         if (!on && ((!tampak && (bingkai + i) % 2) || (RINGAN && n > 7 && (bingkai + i) % (n > 15 ? 3 : 2)))) { if (tampak) list[i].geserkan(players[i], dt); return; } // di luar layar, atau jauh di mode ringan: gerak tidak dihitung setiap bingkai, badannya tetap melaju
-        list[i].update(players[i], game.ball, tunda[i], tampak ? 1 : 2, players[i] === giring); tunda[i] = 0;
+        let korban = null; if (players[i].move === 'punch' && tampak) { let d = 1.35; players.forEach((o, j) => { if (o.team === players[i].team || o.aktif === false || o.move === 'down') return; const x = o.x - players[i].x, z = o.z - players[i].z, r = Math.hypot(x, z); if (r < d && x * players[i].dx + z * players[i].dz > 0.3 * r) { d = r; korban = list[j].head; } }); }
+        list[i].update(players[i], game.ball, tunda[i], tampak ? 1 : 2, players[i] === giring, korban); tunda[i] = 0;
       });
       if (!RINGAN && bingkai > 90 && bingkai % 24 === 0 && fokus < 0) { const i = urut.find((j) => list[j].siapkan()); if (i !== undefined) list[i].root.userData.dekat = false; }
       bingkai++; hangat = false; // bingkai pertama menggambar kiper dan satu pemain secara rinci, supaya shadernya dikompilasi saat memuat dan bukan di tengah selebrasi
