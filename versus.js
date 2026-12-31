@@ -5,9 +5,10 @@ import { FORMASI, SERANG, TAHAN, arahkan, gantiPemain, geserPemain, tukarTempat,
 import { KAMPUNG, namaKu, rapikanNama } from './tim.js';
 import { arenaSah } from './arena.js';
 import { kiperSah } from './pamungkas.js';
+import { bersihkanStat } from './stat.js';
 
 const ORANG = ['x', 'z', 'dx', 'dz', 'vx', 'vz', 'sprint', 'energy', 'stamina', 'sakit', 'darah', 'luka', 'nyawa', 'pingsan', 'hold', 'move', 'moveT', 'moveEnd', 'action', 'actionId', 'actionTime', 'jurus', 'injak', 'gocek', 'sisa', 'belok', 'siaga', 'kena', 'wait', 'num', 'masuk'];
-const LAGA = ['score', 'ki', 'half', 'clock', 'pause', 'restart', 'goal', 'owner', 'pass', 'pamungkas', 'badai', 'ricuh', 'att', 'sisi', 'formasi', 'taktik', 'bangku', 'jatah'];
+const LAGA = ['score', 'ki', 'half', 'clock', 'pause', 'restart', 'goal', 'owner', 'pass', 'pamungkas', 'badai', 'ricuh', 'att', 'sisi', 'formasi', 'taktik', 'bangku', 'jatah', 'adu'];
 const BERDUA = new Set(['score', 'ki', 'formasi', 'taktik', 'bangku', 'jatah']), PUTAR = new Set(['x', 'z', 'dx', 'dz', 'vx', 'vz', 'az', 'salah']), BOLA = ['x', 'y', 'z', 'vx', 'vy', 'vz'];
 const TENAGA = ['kick', 'curl', 'drive', 'pass', 'lob', 'through'], TEKAN = ['tackle', 'punch', 'fly', 'slam', 'gocek', 'pelangi', 'ganti', 'jurus2', 'tangkis', 'lagi'];
 const { min, max, exp, hypot } = Math, bulat = (v) => Math.round(v * 100) / 100, clamp = (v, a, b) => min(b, max(a, v)), angka = (v) => (Number.isFinite(v) ? v : 0);
@@ -34,7 +35,7 @@ export function createPengemas(g) {
 export function createCermin(g) {
   const daftar = semua(g), tuju = daftar.map((p) => ({ x: p.x, z: p.z })), bola = { x: 0, y: g.ball.y, z: 0 }, tukar = (i) => (i >= 0 && i < 22 ? (i + 11) % 22 : 22); let umur = 0;
   const buka = (v, k = '', dalam = 0) => {
-    if (typeof v === 'number') return k === 'team' ? (v === 0 ? 1 : v === 1 ? 0 : 2) : k === 'by' ? tukar(v) : PUTAR.has(k) ? -angka(v) : angka(v);
+    if (typeof v === 'number') return k === 'menang' ? (v < 0 ? -1 : 1 - v) : k === 'team' ? (v === 0 ? 1 : v === 1 ? 0 : 2) : k === 'by' ? tukar(v) : PUTAR.has(k) ? -angka(v) : angka(v);
     if (typeof v === 'string') { const m = /^@(\d\d?)$/.exec(v); return m ? daftar[tukar(Number(m[1]))] : /^[\w-]{0,24}$/.test(v) ? v : ''; }
     if (typeof v === 'boolean' || !v || dalam > 4) return v === true;
     if (Array.isArray(v)) return v.slice(0, 40).map((w) => buka(w, k, dalam + 1));
@@ -48,7 +49,7 @@ export function createCermin(g) {
         if (p.num !== num && p.team < 2) pasang(p, g.tim[p.team]);
       }
       for (const k of LAGA) if (m.l && k in m.l) {
-        let v = m.l[k] === null ? null : buka(m.l[k], k); if (BERDUA.has(k)) v = [v[1], v[0]]; if (k === 'att') v = 1 - v;
+        let v = m.l[k] === null ? null : buka(m.l[k], k); if (BERDUA.has(k)) v = [v[1], v[0]]; if (k === 'att') v = 1 - v; if (k === 'adu' && v) { if (!Array.isArray(v.hasil) || v.hasil.length !== 2 || !v.hasil.every(Array.isArray)) continue; v.hasil.reverse(); }
         if (k === 'pamungkas' && v && g.pamungkas?.jenis === v.jenis && g.pamungkas.by === v.by) Object.assign(g.pamungkas, v); else g[k] = v;
       }
       arahkan(g); BOLA.forEach((k, i) => { const v = (PUTAR.has(k) ? -1 : 1) * angka(m.b?.[i]); if (k[0] === 'v') g.ball[k] = v; else bola[k] = v; });
@@ -94,10 +95,10 @@ export function terapkanTaktik(g, m) {
 // Menghubungkan satu laga dengan sambungannya. main.js memanggil status() lalu, kalau boleh, baca()/kirim() (tuan rumah) atau maju() (tamu).
 const JEDA = 2, PUTUS = 30; // detik tanpa kabar sampai laga berhenti menunggu, dan sampai dianggap pergi
 export function createVersus(g, { tuan, saluran }) {
-  const kemas = tuan && createPengemas(g), cermin = !tuan && createCermin(g), masukan = createMasukan(); let siap = false, putus = false, akhir = performance.now(), hitung = 0, lalu = '', denyut = 0;
+  const kemas = tuan && createPengemas(g), cermin = !tuan && createCermin(g), masukan = createMasukan(); let siap = false, putus = false, akhir = performance.now(), hitung = 0, lalu = '', denyut = 0, jamStat = 0;
   saluran.dengar((m) => {
     akhir = performance.now();
-    if (m.t === 'siap') siap = true; else if (tuan && m.t === 'm') masukan.terima(m.i); else if (tuan && m.t === 'a') terapkanTaktik(g, m); else if (!tuan && m.t === 's') { siap = true; try { cermin.terima(m); } catch (e) { console.error(e); saluran.tutup(); } }
+    if (m.t === 'siap') siap = true; else if (tuan && m.t === 'm') masukan.terima(m.i); else if (tuan && m.t === 'a') terapkanTaktik(g, m); else if (!tuan && m.t === 's') { siap = true; try { cermin.terima(m); } catch (e) { console.error(e); saluran.tutup(); } } else if (!tuan && m.t === 'st') g.stat = bersihkanStat(m.v);
   }, () => { putus = true; });
   saluran.kirim({ t: 'siap' }); addEventListener('pagehide', () => saluran.tutup());
   return {
@@ -105,7 +106,7 @@ export function createVersus(g, { tuan, saluran }) {
     status() { const lama = (performance.now() - akhir) / 1000; if (putus || (siap && lama > PUTUS)) { putus = true; return 'Lawan terputus'; } return !siap || lama > JEDA ? 'Menunggu lawan' : ''; },
     denyut() { if (performance.now() - denyut < 500) return; denyut = performance.now(); saluran.kirim(tuan ? { t: 'h' } : { t: 'm', i: { x: 0, z: 0 } }); }, // selama menunggu tetap memberi kabar, supaya keduanya tidak saling menunggu
     baca: () => masukan.baca(),
-    kirim(dt) { kemas.catat(g.events); if ((hitung += dt) < 1 / 31) return; hitung = 0; saluran.kirim(kemas.pesan()); },
+    kirim(dt) { if ((jamStat += dt) > 3 || g.events.some((e) => e.type === 'full')) { jamStat = 0; saluran.kirim({ t: 'st', v: g.stat }); } kemas.catat(g.events); if ((hitung += dt) < 1 / 31) return; hitung = 0; saluran.kirim(kemas.pesan()); },
     maju(dt, input) {
       const i = kirimMasukan(input, g.pamungkas), j = JSON.stringify(i); hitung += dt; if (j !== lalu || hitung > 0.1) { lalu = j; hitung = 0; saluran.kirim({ t: 'm', i }); }
       cermin.maju(dt);
@@ -115,7 +116,7 @@ export function createVersus(g, { tuan, saluran }) {
 }
 
 // ---- Lobi: ID, undangan, jawaban ----
-const HURUF = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', AWAL = 'tarkam-bola-', SIMPAN = 'tarkam-id', VERSI = 4; // tanpa I, L, O, 0, 1: mudah tertukar saat dibacakan
+const HURUF = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', AWAL = 'tarkam-bola-', SIMPAN = 'tarkam-id', VERSI = 5; // tanpa I, L, O, 0, 1: mudah tertukar saat dibacakan
 export const rapikanId = (s) => String(s).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6), sahId = (s) => typeof s === 'string' && s.length === 6 && [...s].every((c) => HURUF.includes(c));
 const idBaru = () => Array.from(crypto.getRandomValues(new Uint32Array(6)), (v) => HURUF[v % HURUF.length]).join('');
 function idTersimpan() { let id; try { id = localStorage.getItem(SIMPAN); } catch { /* penyimpanan dimatikan: ID berlaku untuk kunjungan ini saja */ } if (!sahId(id)) { id = idBaru(); try { localStorage.setItem(SIMPAN, id); } catch { /* sama */ } } return id; }

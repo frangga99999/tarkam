@@ -19,9 +19,14 @@ const bintangKampung = (k) => { const n = nilaiKampung(k), rata = (n.SERANG + n.
 const kaos = (k) => `<i class="kaos" style="background-image:url(${import.meta.env.BASE_URL}models/kaos${KAMPUNG[k].kit}.jpg)"></i>`;
 
 // ?main=0-1 langsung bertanding, ?main=0-1-10 mode legenda dengan nomor 10. Dipakai untuk menguji.
+// Skor terbaik latihan kiper.
+const REKOR = 'tarkam-latihan';
+export const rekorLatihan = () => { try { return Math.max(0, Math.floor(Number(localStorage.getItem(REKOR))) || 0); } catch { return 0; } };
+export const simpanRekor = (v) => { try { localStorage.setItem(REKOR, v); } catch { /* tidak apa-apa: rekornya tidak diingat */ } };
+const jenisSah = (j) => (['latihan', 'adu'].includes(j) ? j : '');
 export function dariAlamat(cari = location.search) {
   const q = new URLSearchParams(cari), [a, b, n = 0] = (q.get('main') || '').split('-').map(Number);
-  return KAMPUNG[a] && KAMPUNG[b] && a !== b ? { ...BAKU, tim: [a, b], legenda: n >= 1 && n <= 11 ? n : 0, arena: arenaSah(Number(q.get('arena'))) } : null;
+  return KAMPUNG[a] && KAMPUNG[b] && a !== b ? { ...BAKU, tim: [a, b], legenda: n >= 1 && n <= 11 ? n : 0, arena: arenaSah(Number(q.get('arena'))), jenis: jenisSah(q.get('jenis')) } : null;
 }
 
 // Ulangi laga: pilihannya dititipkan di tab ini, halaman dimuat ulang, lalu langsung kickoff. Sekali pakai.
@@ -29,7 +34,7 @@ export function titipUlang({ versus, karier, naik, ...p }) { try { sessionStorag
 export function dariUlang() {
   let p; try { p = JSON.parse(sessionStorage.getItem(ULANG)); sessionStorage.removeItem(ULANG); } catch { return null; }
   const [a, b] = Array.isArray(p?.tim) ? p.tim : []; if (!KAMPUNG[a] || !KAMPUNG[b] || a === b) return null;
-  const c = p.karier ? muatKarier() : null, h = { tim: [a, b], legenda: p.legenda >= 1 && p.legenda <= 11 ? p.legenda : 0, babak: BABAK[p.babak] ? p.babak : BAKU.babak, sulit: SULIT[p.sulit] ? p.sulit : BAKU.sulit, arena: arenaSah(p.arena), kiper: [kiperSah(p.kiper?.[0]), ''], karier: c, naik: c ? c.naik : null };
+  const c = p.karier ? muatKarier() : null, h = { tim: [a, b], legenda: p.legenda >= 1 && p.legenda <= 11 ? p.legenda : 0, babak: BABAK[p.babak] ? p.babak : BAKU.babak, sulit: SULIT[p.sulit] ? p.sulit : BAKU.sulit, arena: arenaSah(p.arena), kiper: [kiperSah(p.kiper?.[0]), ''], karier: c, naik: c ? c.naik : null, jenis: jenisSah(p.jenis) };
   if (p.karier && !c) return null; if (h.legenda) pindahkan(c?.susunan, julukkan(a, h.legenda, namaKu())); return h;
 }
 
@@ -108,9 +113,10 @@ export function pilihTim(root, aset, suara, sentuh) {
         warnai(ubin('legenda', karier ? 'Lanjutkan karier' : 'Karier legenda', karier ? `Musim ${karier.musim}, ${karier.hasil.length ? `peringkat ${peringkat(karier)} setelah ${karier.hasil.length} laga` : 'laga pertama'}${karier.poin ? ` · ${karier.poin} poin latihan` : ''}` : 'Satu pemain, status naik dari laga ke laga', `<strong>${bintang.nilai}</strong><em>${bintang.nama}<small>${PERAN[bintang.posisi]} · ${KAMPUNG[asal].desa}</small></em>`, () => { if (karier) return teruskan(); p.legenda = KAMPUNG[p.kita].bintang[0]; maju(); }), asal),
       ];
       semua.push(warnai(ubin('versus', 'Versus', 'Lawan temanmu: masukkan ID-nya, lalu undang', `<em><small>ID-mu</small><span data-id>${lobi?.id ?? ''}</span></em>`, () => { p.legenda = 0; online = true; maju(); }), p.lawan));
-      if (pernah && !simpan.legenda) semua.push(ubin('ulang', 'Ulangi laga terakhir', `${KAMPUNG[simpan.kita].desa} lawan ${KAMPUNG[simpan.lawan].desa}`, '', () => { p.legenda = 0; tutup(); }));
+      const kecil = [ubin('ulang', 'Latihan kiper', rekorLatihan() ? `Terbaik ${rekorLatihan().toLocaleString('id-ID')} poin` : 'Tembakan beruntun, tiga nyawa', '', () => langsung('latihan')), ubin('ulang', 'Adu penalti', 'Lima tendangan, lalu satu per satu', '', () => langsung('adu'))];
+      if (pernah && !simpan.legenda) kecil.push(ubin('ulang', 'Ulangi laga terakhir', `${KAMPUNG[simpan.kita].desa} lawan ${KAMPUNG[simpan.lawan].desa}`, '', () => { p.legenda = 0; tutup(); }));
       semua[0].style.setProperty('--foto', `url(${import.meta.env.BASE_URL}models/arena${p.arena}.jpg)`); semua[2].style.setProperty('--foto', `url(${import.meta.env.BASE_URL}models/arena${1 - p.arena}.jpg)`);
-      const el = buat('div', { className: 'beranda' }, ...semua);
+      const el = buat('div', { className: 'beranda' }, ...semua, buat('div', { className: 'kecil' }, ...kecil)); semua.push(...kecil);
       el.addEventListener('keydown', (e) => { const n = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], i = semua.indexOf(document.activeElement); if (!n || i < 0) return; e.preventDefault(); semua[(i + n + semua.length) % semua.length].focus(); });
       return el;
     }
@@ -225,6 +231,8 @@ export function pilihTim(root, aset, suara, sentuh) {
       lobi.sibuk = true;
       mendatar(); suara?.pilih(); root.close(); selesai({ tim: [p.kita, p.lawan], legenda: p.legenda, babak: p.babak, sulit: p.sulit, arena: p.arena, kiper: [p.kiper, ''], karier: p.legenda ? karier : null, naik: p.legenda ? karier.naik : null });
     }
+    // Latihan kiper dan adu penalti: langsung ke lapangan dengan kampung pilihan terakhir, tanpa menyentuh karier.
+    function langsung(jenis) { const kiper = jenis === 'latihan'; pindahkan({}, kiper ? julukkan(p.kita, 1, namaKu()) : {}); lobi.sibuk = true; mendatar(); suara?.pilih(); root.close(); selesai({ ...BAKU, tim: [p.kita, p.lawan], legenda: kiper ? 1 : 0, jenis, sulit: p.sulit, arena: p.arena, kiper: [p.kiper, ''], karier: null, naik: null }); }
     // Karier yang akan dimainkan: yang tersimpan, atau yang baru dengan benih undian laga kampung lain.
     const benih = Math.floor(Math.random() * 1e6), calon = () => (lanjutan ? karier : karierBaru(p.kita, p.legenda, benih));
     function maju() {

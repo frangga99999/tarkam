@@ -2,6 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, step, attackDir, preview, HALF_X } from './game.js';
+import { mulaiAdu } from './adu.js';
+import { bersihkanStat, jumlahTim } from './stat.js';
 import { createPengemas, createCermin, createMasukan, kirimMasukan, terapkanTaktik, rapikanId, sahId } from './versus.js';
 
 const undi = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647, DT = 1 / 60;
@@ -43,3 +45,12 @@ test('pesan rusak dari lawan tidak memasukkan angka gila, nama asing, atau takti
 });
 
 test('ID: enam huruf tanpa yang mudah tertukar', () => { assert.equal(rapikanId(' ab-c 234\n'), 'ABC234'); assert.ok(sahId('ABC234')); assert.ok(!sahId('ABC10O') && !sahId('ABC23') && !sahId(null)); });
+
+test('tamu melihat adu penalti dari sisi timnya, dan statistik kiriman tuan rumah disaring lalu ditukar', () => {
+  const r = undi(9), tuan = createGame(0, { tim: [0, 3], versus: true, penalti: true }), tamu = createGame(0, { tim: [3, 0], versus: true, penalti: true }), P = createPengemas(tuan), C = createCermin(tamu); mulaiAdu(tuan, 0);
+  const i = (K) => ({ x: 0, z: r() * 2 - 1, kick: r() < 0.03 && tuan.players[K.me].keeper === false ? 0.4 : 0 }); let kiper = 0;
+  for (let n = 0; n < 60 * 200 && !tuan.pause; n++) { step(tuan, i(tuan.kendali[0]), DT, r, i(tuan.kendali[1])); P.catat(tuan.events.splice(0)); if (n % 2) continue; C.terima(kirim(P.pesan()).m); tamu.events.length = 0; C.maju(DT); assert.deepEqual(tamu.adu.hasil, [tuan.adu.hasil[1], tuan.adu.hasil[0]]); assert.equal(tamu.adu.team, 1 - tuan.adu.team); assert.equal(tamu.me, tuan.kendali[1].me - 11); kiper += tamu.me === 0; }
+  C.terima(kirim(P.pesan()).m); assert.ok(tuan.adu.menang >= 0); assert.equal(tamu.adu.menang, 1 - tuan.adu.menang); assert.equal(tamu.pause?.type, 'full'); assert.ok(kiper > 100, 'tamu menjaga gawang saat tuan rumah menendang');
+  const g = createGame(); for (let n = 0; n < 900; n++) step(g, { x: 1, z: 0, pass: n % 80 === 0 }, DT, r); const S = bersihkanStat(kirim(g.stat).m); assert.equal(S.length, 22); assert.equal(jumlahTim(S, 0).oper, jumlahTim(g.stat, 1).oper);
+  const aneh = bersihkanStat([null, 5, { team: 0, num: 99 }, { team: 1, num: 3, gol: 'x', __proto__: { a: 1 }, petak: 'zz', nama: '<b>' }]); assert.equal(aneh.length, 1); assert.equal(aneh[0].gol, 0); assert.equal(aneh[0].nama, undefined); assert.equal(aneh[0].petak.length, 40); assert.deepEqual(bersihkanStat('x'), []);
+});

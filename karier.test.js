@@ -32,7 +32,7 @@ test('target pelatih sesuai posisi, bisa dicapai, dan mengubah kepercayaan serta
 });
 test('latihan menaikkan status, ada batasnya, dan dipakai di lapangan', () => {
   let c = { ...karierBaru(0, 9), poin: 4 }; const awal = pemain(0, 9); c = latih(latih(c, 'PAC'), 'PAC'); assert.equal(c.poin, 2); const p = pemainKarier(c); assert.ok(p.kartu.PAC >= awal.kartu.PAC + 1 && p.s.aks > awal.s.aks); assert.equal(pemain(0, 9).kartu.PAC, awal.kartu.PAC, 'kartu asli tidak berubah');
-  const g = createGame(0, { tim: [0, 1], legenda: 9, naik: c.naik }); assert.equal(g.players[g.me].s.aks, p.s.aks); assert.deepEqual(g.statku, stat());
+  const g = createGame(0, { tim: [0, 1], legenda: 9, naik: c.naik }); assert.equal(g.players[g.me].s.aks, p.s.aks); for (const n of Object.keys(stat())) assert.equal(g.statku[n], 0);
   c = { ...c, poin: 99 }; for (let i = 0; i < 40; i++) c = latih(c, 'DEF'); assert.equal(c.naik.DEF, BATAS); assert.equal(bisaLatih(c, 'DEF'), false); assert.equal(bisaLatih({ ...c, poin: 0 }, 'SHO'), false);
 });
 test('tawaran kampung lain datang di akhir musim, dan yang dicoret selalu punya tujuan', () => {

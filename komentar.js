@@ -61,6 +61,7 @@ const KATA = {
   amuksandal: [['Hujan sandal! Menunduk, Mas!', 'Sandal beterbangan! Yang merasa kehilangan, ambil di pos ronda!']], bubarbersih: [['Tidak satu pun kena! Belut kalah licin!']], sandal: [['Kena sandal! Ukuran empat puluh dua!', 'Pletak! Itu sandal Pak Lurah!']],
   bubarmenang: [['Warganya kapok semua! Jagoan kampung betul!']], bubarroboh: [['Sudah, sudah! Hansip datang, warga dibubarkan!']], bubarlolos: [['Lolos! Warganya kehabisan napas, kembali ke warung.']],
   selip: [['Terpeleset sandalnya sendiri!', 'Dikecoh! Warga mencium rumput!']],
+  aduMulai: [['Adu penalti! Yang jantungan silakan ke warung dulu!', 'Penalti! Kipernya sudah baca doa!']],
   half: [['Turun minum! Es teh dan gorengan sudah siap.', 'Babak pertama selesai. Silakan jajan dulu, warga.']],
   full: [['Selesai! Terima kasih, warga. Sampahnya jangan ditinggal.', 'Bubar! Yang kalah mencuci rompi.']],
   save: [
@@ -134,7 +135,7 @@ const KATA = {
     ['Kebobolan! Kipernya habis begadang ronda.', 'Kampung sebelah mencetak gol. Tenang, masih sore.'],
   ],
 };
-const PENTING = { duel: 5, tembus: 5, tangkisjurus: 5, setrum: 3, jurusjauh: 5, amukayam: 5, amukkambing: 5, amukjoget: 5, amuksandal: 5, bubartangkap: 5, bubarlepas: 5, bubarluput: 5, bubardiseruduk: 5, bubargoyang: 5, bubarsepi: 5, bubarbersih: 5, seruduk: 3, sandal: 2, merah: 5, amukpemain: 5, amukwasit: 5, bubarmenang: 5, bubarroboh: 5, bubarlolos: 5, kartu: 4, silang: 2, silangawal: 2, silangmendatar: 2, silangtarik: 2, sundulterbang: 3, sundultukik: 2, sundullirik: 2, sundullob: 3, selip: 3, goal: 4, full: 4, half: 4, ledak: 4, pamungkas: 4, jitu: 4, badai: 3, padam: 3, ganti: 3, banting: 3, offside: 3, foul: 3, hit: 2, trip: 2, stomp: 2, fly: 2 };
+const PENTING = { aduMulai: 5, duel: 5, tembus: 5, tangkisjurus: 5, setrum: 3, jurusjauh: 5, amukayam: 5, amukkambing: 5, amukjoget: 5, amuksandal: 5, bubartangkap: 5, bubarlepas: 5, bubarluput: 5, bubardiseruduk: 5, bubargoyang: 5, bubarsepi: 5, bubarbersih: 5, seruduk: 3, sandal: 2, merah: 5, amukpemain: 5, amukwasit: 5, bubarmenang: 5, bubarroboh: 5, bubarlolos: 5, kartu: 4, silang: 2, silangawal: 2, silangmendatar: 2, silangtarik: 2, sundulterbang: 3, sundultukik: 2, sundullirik: 2, sundullob: 3, selip: 3, goal: 4, full: 4, half: 4, ledak: 4, pamungkas: 4, jitu: 4, badai: 3, padam: 3, ganti: 3, banting: 3, offside: 3, foul: 3, hit: 2, trip: 2, stomp: 2, fly: 2 };
 
 // say(kejadian, pelaku): kalimat acak yang tidak mengulang kalimat terakhir. Kejadian biasa tidak memotong kalimat penting.
 export function createCommentator(el, random = Math.random, ucap = null) { // ucap(teks, penting): dibacakan juga kalau ada

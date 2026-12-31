@@ -681,14 +681,14 @@ test('lari cepat lalu tombol tendang saat bertahan: tiga jurus bergantian dan ke
 });
 
 // ---- mode legenda tanpa henti ----
-const legenda = () => { const g = createGame(0, { tim: [2, 3], legenda: 10 }); g.bebas = true; g.restart = null; g.touch = g.players[g.me]; return g; };
+const legenda = () => { const g = createGame(0, { tim: [2, 3], legenda: 10 }); g.bebas = g.pagar = true; g.restart = null; g.touch = g.players[g.me]; return g; };
 test('laga tanpa henti: pagar memantulkan bola, tidak ada bola keluar, offside, atau pelanggaran; mode lain tidak berubah', () => {
   for (const bebas of [true, false]) {
-    const g = legenda(); g.bebas = bebas; for (const p of g.players) Object.assign(p, { x: -20, z: -20 + p.num }); Object.assign(g.ball, { x: 5, y: BALL_R, z: 30, vx: 0, vy: 0, vz: 24 });
+    const g = legenda(); g.bebas = g.pagar = bebas; for (const p of g.players) Object.assign(p, { x: -20, z: -20 + p.num }); Object.assign(g.ball, { x: 5, y: BALL_R, z: 30, vx: 0, vy: 0, vz: 24 });
     let pantul = 0; for (let i = 0; i < 40; i++) { step(g, { x: 0, z: 0 }, DT, half); pantul += g.events.splice(0).filter((e) => e.type === 'pantul').length; }
     assert.equal(!!g.restart, !bebas); assert.equal(pantul > 0, bebas); if (bebas) assert.ok(g.ball.vz < 0 && Math.abs(g.ball.z) < HALF_Z + 3.4);
   }
-  let seed = 11, gol = 0, terlama = 0, diam = 0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, g = createGame(0, { tim: [0, 1], legenda: 10 }); g.bebas = true;
+  let seed = 11, gol = 0, terlama = 0, diam = 0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, g = createGame(0, { tim: [0, 1], legenda: 10 }); g.bebas = g.pagar = true;
   for (let i = 0; i < 60 * 200; i++) { step(g, { x: 1, z: Math.sin(i / 90), sprint: i % 200 < 80, pass: i % 140 === 0, kick: i % 333 === 0 }, DT, rnd); const E = g.events.splice(0); assert.ok(!E.some((e) => ['offside', 'foul', 'out', 'kartu'].includes(e.type))); gol += E.filter((e) => e.type === 'goal').length; diam = !g.owner && !g.goal && !g.restart && !g.pause && Math.hypot(g.ball.vx, g.ball.vz) < 0.3 ? diam + DT : 0; terlama = Math.max(terlama, diam); assert.ok(Number.isFinite(g.ball.x)); }
   assert.ok(terlama < 6, `bola menganggur ${terlama.toFixed(1)} detik`);
 });
@@ -719,4 +719,15 @@ test('jeda pukulan tidak bisa diakali: lawan yang sudah roboh pun menunggu 0,30 
 test('digiring melewati garis gawang = gol; tanpa henti, bola mati di atap gawang dilempar kembali', () => {
   const g = legenda(), me = g.players[g.me], s = attackDir(0); g.bebas = true; for (const p of g.players) if (p !== me) Object.assign(p, { x: -s * 40, z: -30 + p.num }); Object.assign(me, { x: s * 50, z: 0.5, dx: s, dz: 0 }); g.owner = me; g.touch = me; me.held = 1; Object.assign(g.ball, { x: s * 50.6, z: 0.5, y: BALL_R }); for (let i = 0; i < 90 && !g.goal; i++) step(g, { x: 1, z: 0 }, DT, half); assert.equal(g.goal?.team, 0);
   const h = legenda(); h.bebas = true; for (const p of h.players) Object.assign(p, { x: -s * 30, z: -30 + p.num }); Object.assign(h.ball, { x: s * 53.6, y: 2.56, z: -1, vx: 0, vy: 0, vz: 0 }); h.owner = null; for (let i = 0; i < 60 * 8 && !(h.owner || s * h.ball.x < HALF_X - 1); i++) step(h, { x: 0, z: 0 }, DT, half); assert.ok(h.owner || s * h.ball.x < HALF_X, `bola ${h.ball.x.toFixed(1)}`);
+});
+
+// ---- bola keluar ----
+test('bola keluar: digiring melewati garis, membentur bek, dan disapu; bintang legenda mengambil sepak pojok dan lemparan yang dekat', () => {
+  const g = scene({ 9: { x: 0, z: 32, dx: 0, dz: 1 } }, { x: 0, z: 32.6 }); g.owner = g.touch = g.players[9]; g.att = 0; let e; for (let i = 0; i < 200 && !e; i++) { step(g, { x: 0, z: 1 }, DT, calm); e = g.events.splice(0).find((k) => k.type === 'out'); }
+  assert.equal(e?.restart, 'throw'); assert.equal(g.restart.team, 1);
+  for (const [x, z, jenis] of [[30, 34.6, 'throw'], [53, 12, 'corner']]) {
+    const L = createGame(0, { tim: [0, 1], legenda: 10 }), me = L.players[L.me]; L.restart = null; L.owner = null; L.touch = L.players[15]; Object.assign(me, { x: jenis === 'throw' ? 26 : 38, z: jenis === 'throw' ? 28 : 6 }); Object.assign(L.ball, { x, z, y: BALL_R, vx: 0, vz: 0, vy: 0 }); step(L, idle, DT, half); assert.equal(L.restart?.type, jenis); assert.equal(L.restart.by, L.me);
+  }
+  let pojok = 0, lempar = 0, bunuhdiri = 0; for (let k = 1; k <= 3; k++) { let s = k * 7717; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, m = createGame(k % 2, { tim: [k, k + 1] }); for (let i = 0; i < 60 * 240; i++) { const me = m.players[m.me], b = m.owner === me; step(m, { x: b ? attackDir(0) : m.ball.x - me.x, z: b ? Math.sin(i / 90) : m.ball.z - me.z, pass: b && i % 80 === 0, kick: b && attackDir(0) * me.x > 26 && i % 25 === 0 ? 0.5 : 0, sprint: i % 200 < 90 }, DT, r); for (const v of m.events.splice(0)) { if (v.restart === 'corner') pojok++; if (v.restart === 'throw') lempar++; if (v.type === 'goal' && attackDir(v.by.team) * m.ball.x < 0) bunuhdiri++; } } }
+  assert.ok(pojok >= 1 && lempar >= 1, `pojok ${pojok}, lempar ${lempar}`); assert.equal(bunuhdiri, 0);
 });

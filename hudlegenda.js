@@ -10,7 +10,7 @@ const buat = (tag, isi = {}, ...anak) => { const e = Object.assign(document.crea
 export function createHudLegenda(scene, camera, game, players) {
   const bola = buat('div', { id: 'tandaBola' }, buat('i')), bidik = buat('div', { id: 'bidik' }, buat('i'), buat('i'), buat('span')), napas = buat('div', { id: 'napas' }, buat('b', {}, buat('i')), buat('b', {}, buat('i'))), seruan = buat('ol', { id: 'seruan' });
   napas.setAttribute('role', 'img'); const label = game.players.map((p) => buat('span', { className: p.team ? 'tanda lawan' : 'tanda' })), wadah = buat('div', { id: 'legendaHud' }, ...label, bola, bidik, napas, seruan); wadah.ariaHidden = 'true'; document.querySelector('#hud').prepend(wadah);
-  // Jaring futsal di atas pagar bambu: alasan bola tidak pernah keluar.
+  // Jaring futsal di atas pagar bambu: dipasang hanya kalau pagar pemantul dinyalakan.
   const kain = jaring(); kain.repeat.set(2.2, 2.2); const X = HALF_X + 4, Z = HALF_Z + 3.4, T = 5.2, pagar = new THREE.Group(), bahan = new THREE.MeshBasicMaterial({ color: 0xf4ead0, alphaMap: kain, transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide });
   for (const [x, z, w, r] of [[0, -Z, 2 * X, 0], [0, Z, 2 * X, 0], [-X, 0, 2 * Z, PI / 2], [X, 0, 2 * Z, PI / 2]]) { const g = new THREE.PlaneGeometry(w, T), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w, uv.getY(i) * T); const m = new THREE.Mesh(g, bahan); m.position.set(x, 0.9 + T / 2, z); m.rotation.y = r; pagar.add(m); }
   // Garis di tanah dari yang memanggil ke pembawa bola.
@@ -22,10 +22,10 @@ export function createHudLegenda(scene, camera, game, players) {
     seru(nama, kata, kita = true) { const li = buat('li', { className: kita ? '' : 'saya' }, buat('b', { textContent: nama }), ` ${kata}`); seruan.prepend(li); while (seruan.children.length > 3) seruan.lastChild.remove(); setTimeout(() => li.remove(), 3200); },
     // pegang: kamera sedang diputar pemain; kunci: mouse terkunci; mouse: perangkat ini bisa memakai mouse.
     update({ tampak, pegang, kunci, mouse, eye, look }) {
-      pagar.visible = game.bebas; if (sakelar !== tampak) { sakelar = tampak; wadah.hidden = !tampak; } if (!tampak) { garis.visible = false; return; }
+      pagar.visible = game.pagar; if (sakelar !== tampak) { sakelar = tampak; wadah.hidden = !tampak; } if (!tampak) { garis.visible = false; return; }
       const W = innerWidth, H = innerHeight, me = game.players[game.me], b = game.ball;
       // Nama kawan, dan nomor lawan yang dekat.
-      game.players.forEach((p, i) => { const e = label[i], jauh = hypot(p.x - me.x, p.z - me.z), d = i === game.me || (p.team && jauh > 26) || jauh > 70 ? -1 : proyeksi(p.x, 2.12 + (jauh > 25 ? 0.4 : 0), p.z), on = d > 1 && abs(v.x) < 1 && abs(v.y) < 1;
+      game.players.forEach((p, i) => { const e = label[i], jauh = hypot(p.x - me.x, p.z - me.z), d = i === game.me || (game.adu && !p.team) || (p.team && jauh > 26) || jauh > 70 ? -1 : proyeksi(p.x, 2.12 + (jauh > 25 ? 0.4 : 0), p.z), on = d > 1 && abs(v.x) < 1 && abs(v.y) < 1;
         if (e.hidden === on) e.hidden = !on; if (!on) return; const t = p.team ? String(p.num) : players[i].nama; if (e.textContent !== t) e.textContent = t;
         e.style.transform = `translate(${((v.x + 1) * W / 2).toFixed(1)}px, ${((1 - v.y) * H / 2).toFixed(1)}px) translate(-50%, -100%)`; e.style.opacity = clamp(1.25 - jauh / 70, 0.45, 1).toFixed(2); });
       // Bola: cincin kalau terlihat, panah di tepi layar kalau tidak.
