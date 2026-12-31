@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, step, preview, HALF_X, HALF_Z, BALL_R, GOAL_HALF, GOAL_H, SIX_X, SPOT, BOX_X, BOX_Z, TUNE, FORMASI, BANTING, SAMBAR, UPPER, LARI, GOCEK, pakaiFormasi, gantiPemain, JURUS, TERBANG, attackDir, arahkan, gain, teknik, TERIMA } from './game.js';
+import { createGame, step, preview, HALF_X, HALF_Z, BALL_R, GOAL_HALF, GOAL_H, SIX_X, SPOT, BOX_X, BOX_Z, TUNE, FORMASI, BANTING, SAMBAR, UPPER, LARI, GOCEK, pakaiFormasi, gantiPemain, JURUS, TERBANG, attackDir, arahkan, gain, teknik, TERIMA, SELEBRASI } from './game.js';
 import { KAMPUNG, STATUS, DRIBEL, regu, pemain } from './tim.js';
 import { jarum, KEDUA, SEMPIT, PAMUNGKAS, SERANGAN, mulaiPamungkas } from './pamungkas.js';
 import { solve, fly } from './bola.js';
@@ -47,9 +47,9 @@ test('bidikan ke kedua sudut masuk dari berbagai posisi, lalu selebrasi dan kick
   own(g, 9);
   step(g, { x: 1, z: 0, kick: true }, DT, half);
   until(g, () => g.goal, 2); wait(g, 3);
-  assert.equal(g.players[9].action, 'celebrate'); assert.equal(g.players[20].action, 'dejected');
+  assert.ok(SELEBRASI.includes(g.players[9].action)); assert.equal(g.players[20].action, 'dejected');
   assert.ok(gap(g.players[8], g.players[9]) < 3, 'teman datang memeluk');
-  wait(g, 2);
+  wait(g, 2.4);
   assert.equal(g.goal, null); assert.deepEqual([g.restart.type, g.restart.team], ['kickoff', 1]); assert.deepEqual(g.score, [1, 0]);
 });
 
@@ -480,14 +480,39 @@ test('jurus pamungkas butuh meteran penuh; selama ancang-ancang waktu berhenti; 
     assert.ok(until(g, () => !g.pamungkas, 5, idle, rnd), `${jenis} selesai`);
   }
 });
-test('bar timing jurus: tepat di tengah pasti gol; meleset atau tidak ditekan peluangnya 50:50; seribu bayangan pun hanya satu gol', () => {
+test('bar timing jurus: tepat di tengah pasti gol kalau kipernya meleset; sama-sama meleset 50:50; seribu bayangan pun hanya satu gol', () => {
+  const lama = TUNE.jituKiper; TUNE.jituKiper = 0; try {
   const coba = (jenis, i, tekan) => { let s = i * 7919 + 1; const rnd = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; const { g } = jurus(jenis, {}, 11 + i * 97), P = g.pamungkas; let ditekan = false;
-    for (let t = 0; t < 420 && !(g.goal || (P.lepas && !g.pamungkas && (g.owner || g.restart))); t++) { const x = jarum(P.t + DT), kini = !P.lepas && P.t > 0.3 && !ditekan && (tekan === 'pas' ? Math.abs(x - 0.5) < SEMPIT * 0.9 : tekan === 'luput' && x < 0.2); ditekan ||= kini; step(g, kini ? { ...idle, jurus: true } : idle, DT, rnd); }
+    for (let t = 0; t < 640 && !(g.goal || (P.lepas && !g.pamungkas && (g.owner || g.restart))); t++) { const x = jarum(P.t + DT), kini = !P.lepas && P.t > 0.3 && !ditekan && (tekan === 'pas' ? Math.abs(x - 0.5) < SEMPIT * 0.9 : tekan === 'luput' && x < 0.2); ditekan ||= kini; step(g, kini ? { ...idle, jurus: true } : idle, DT, rnd); }
     assert.ok(g.score[0] <= 1); if (tekan) assert.equal(P.bar.mutu, tekan === 'pas' ? 'sempurna' : 'biasa'); return !!g.goal; };
   for (const jenis of SERANGAN) {
     for (let i = 0; i < 40; i++) assert.ok(coba(jenis, i, 'pas'), `${jenis} ${i} timing sempurna harus gol`);
     for (const cara of ['luput', '']) { let gol = 0; for (let i = 0; i < 120; i++) gol += coba(jenis, i, cara); assert.ok(gol / 120 > 0.36 && gol / 120 < 0.66, `${jenis} ${cara} ${gol / 120}`); }
   }
+  } finally { TUNE.jituKiper = lama; }
+});
+// Komputer (tim 1) melepas jurus, pemain menjawab dengan bar kiper. pas: apakah tiap pihak tepat.
+const adu = (jenis, seed, serang, tahan, x = -28) => {
+  const lama = [TUNE.jituJurus, TUNE.jituKiper]; Object.assign(TUNE, { jituJurus: serang ? 1 : 0, jituKiper: tahan ? 1 : 0 }); const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), seed | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  try {
+    const g = scene({ 20: { x, z: 2, dx: -1, dz: 0 }, 0: { x: -51 }, 9: { x: x + 2, z: 4, dx: -1 }, 5: { x: -48, z: 3 } }, { x: x - 0.6, z: 2 }); own(g, 20); assert.ok(mulaiPamungkas((g.ki[1] = 1, g), g.players[20], jenis)); const P = g.pamungkas; assert.equal(P.bar, null); let tekan = false;
+    for (let t = 0; t < 700 && !(g.goal && g.goal.t > 0.3) && !(P.lepas && !g.pamungkas && !g.goal); t++) { const kini = tahan === 'saya' && !tekan && P.t > 0.3 && Math.abs(jarum(P.t + DT) - 0.5) < SEMPIT * 0.9; tekan ||= kini; step(g, kini ? { ...idle, jurus: true } : idle, DT, rnd); }
+    return { g, P, ev: g.events.map((e) => e.type) };
+  } finally { [TUNE.jituJurus, TUNE.jituKiper] = lama; }
+};
+test('duel kiper: bar yang tepat mengalahkan yang meleset, ke dua arah, untuk semua jurus', () => {
+  for (const jenis of SERANGAN) for (let i = 1; i < 9; i++) {
+    const a = adu(jenis, i, false, 'saya'); assert.equal(a.P.tahan.mutu, 'sempurna'); assert.equal(a.g.goal, null, `${jenis} ${i}: kiper tepat, penendang meleset`); assert.ok(a.ev.includes('duel') && a.ev.includes('save'), jenis); assert.ok(!a.ev.includes('ledak'));
+    const b = adu(jenis, i, true, ''); assert.ok(b.g.goal, `${jenis} ${i}: penendang tepat, kiper meleset`); assert.ok(b.ev.includes('tembus')); assert.equal(b.g.goal.jurus, jenis);
+  }
+});
+test('jurus dari daerah sendiri boleh, tetapi jarang gol dan sering melambung', () => {
+  let gol = 0, atas = 0; const n = 90; for (let i = 0; i < n; i++) { const { g, P } = adu(SERANGAN[i % SERANGAN.length], i * 13 + 1, true, '', 30); assert.ok(P.jauh); gol += !!g.goal; atas += P.ke.y > GOAL_H || P.pasti === false; }
+  assert.ok(gol / n < 0.5 && gol > 0 && atas / n > 0.4, `gol ${gol} melambung ${atas} dari ${n}`);
+});
+test('jurus menghempaskan lawan menurut jenisnya: di kaki penendang, di jalur bola, dan di gawang sesudah gol; listrik menyetrum', () => {
+  for (const jenis of SERANGAN) { const { g, ev } = adu(jenis, 5, true, ''), q = g.events.filter((e) => e.type === 'pental' || e.type === 'setrum').map((e) => g.players.indexOf(e.on)); assert.ok(q.includes(9), `${jenis}: yang di dekat penendang`); assert.ok(q.includes(5), `${jenis}: yang di jalur atau dekat gawang`); assert.ok(!q.some((i) => i > 10), 'teman sendiri aman'); assert.equal(ev.includes('setrum'), jenis === 'listrik'); }
+  const { g } = jurus('listrik', { 20: { x: 30.5, z: 4 } }); until(g, () => g.pamungkas?.lepas, 3, idle, half); assert.equal(g.players[20].action, 'setrum'); wait(g, 1, idle, half); assert.equal(g.players[20].action, 'setrum'); assert.ok(until(g, () => !g.players[20].move, 6, idle, half));
 });
 test('lari cepat tanpa panah saat bertahan: mengejar pembawa bola di titik temu, juga bola liar, dan tetap menurut kalau panah ditekan', () => {
   let g = scene({ 9: { x: -8, z: 14, dx: 1 }, 20: { x: 0, z: 0, dx: -1, vx: -4 } }, { x: -0.6 }); g.players[9].cooldown = 99; own(g, 20); g.players[20].safe = 99; const awal = gap(g.players[9], g.players[20]);
@@ -508,7 +533,7 @@ test('rainbow flick: bola naik melewati kepala lalu turun lagi di kaki, dan tida
 test('benteng angin melempar pembawa bola dan menyerahkan bola ke pemanggilnya; bom atom merobohkan yang dekat ledakan', () => {
   const g = scene({ 9: { x: -5, dx: 1 }, 20: { x: 0, dx: -1 } }, { x: -0.6 }); own(g, 20); g.players[9].cooldown = 3; g.ki[0] = 1; g.jurus[0] = 'badai'; step(g, { ...idle, jurus: true }, DT, half); assert.equal(g.pamungkas.jenis, 'badai');
   assert.ok(until(g, () => g.players[20].move === 'down', 4, idle, half)); assert.ok(until(g, () => g.owner?.team === 0, 5, idle, half));
-  const { g: h, rnd } = jurus('atom', { 20: { x: 44, z: 1 }, 14: { x: 20, z: -10 } }); until(h, () => h.events.some((e) => e.type === 'ledak'), 6, idle, rnd); wait(h, 0.1, idle, rnd); assert.equal(h.players[20].action, 'blown'); assert.equal(h.players[14].move, '');
+  const { g: h, rnd } = jurus('atom', { 20: { x: 44, z: 1 }, 14: { x: 20, z: -10 } }, 5); until(h, () => h.events.some((e) => e.type === 'ledak'), 6, idle, rnd); wait(h, 0.1, idle, rnd); assert.equal(h.players[20].action, 'blown'); assert.equal(h.players[14].move, '');
 });
 
 test('tiap tendangan terbang merobohkan lawan dengan cara sendiri, dari depan maupun dari belakang', () => {
@@ -535,7 +560,7 @@ test('babak: turun minum, babak kedua dimulai tim yang tadi tidak kickoff, lalu 
 });
 
 // ---- kampung, status, gerak tipu, legenda ----
-test('enam kampung, enam jurus utama berbeda dan tiga jurus kedua; tiap regu 16 orang dengan status 25..94 dan kartu dari status kecilnya', () => {
+test('enam kampung, enam jurus utama berbeda dan empat jurus kedua; tiap regu 16 orang dengan status 25..94 dan kartu dari status kecilnya', () => {
   assert.equal(KAMPUNG.length, 6); assert.deepEqual([...new Set(KAMPUNG.flatMap((d) => [d.jurus, d.jurus2]))].sort(), Object.keys(PAMUNGKAS).sort()); assert.equal(new Set(KAMPUNG.map((d) => d.jurus)).size, 6); assert.ok(KAMPUNG.every((d) => PAMUNGKAS[d.jurus2].kedua));
   KAMPUNG.forEach((d, k) => {
     const r = regu(k); assert.equal(new Set(r.map((p) => p.nama)).size, 16, d.desa); assert.ok(FORMASI[d.formasi]);

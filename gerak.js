@@ -87,6 +87,10 @@ const ONCE = {
   pdewa: { masuk: 0.06, keluar: 0.12, fase: 0, tangan: [[0, 'mekar', 'mekar'], [0.56, 'genggam', 'genggam'], [2.62, 'mekar', 'mekar'], [3.5, 'rata', 'rata'], [4.2, 'bilah', 'kepal'], [5.1, 'mekar', 'kepal']] },
   ptopan: { masuk: 0.06, keluar: 0.1, fase: 0, tangan: [[0, 'mekar', 'mekar'], [0.5, 'bilah', 'bilah'], [0.9, 'kepal', 'kepal'], [1.4, 'bilah', 'bilah']] }, papi: { masuk: 0.06, keluar: 0.1, fase: 0, tangan: [[0, 'kepal', 'kepal'], [0.8, 'mekar', 'mekar'], [1.3, 'kepal', 'kepal']] }, pseribu: { masuk: 0.06, keluar: 0.1, fase: 0.5, tangan: [[0, 'mekar', 'mekar'], [1, 'bilah', 'bilah'], [1.2, 'mekar', 'mekar'], [1.7, 'lemas', 'lemas']] },
   plaser: { masuk: 0.06, keluar: 0.1, fase: 0, tangan: [[0, 'rata', 'kepal'], [1.2, 'bilah', 'kepal']] }, patom: { masuk: 0.06, keluar: 0.1, fase: 0, tangan: [[0, 'mekar', 'mekar'], [1.2, 'kepal', 'kepal'], [1.6, 'mekar', 'mekar']] }, pbadai: { masuk: 0.06, keluar: 0.12, fase: 0, tangan: [[0, 'bilah', 'bilah'], [0.86, 'rata', 'rata'], [1.4, 'lemas', 'lemas']] },
+  // Jurus kiper, kesetrum, dua selebrasi (gerak_duel.py).
+  ktapak: { masuk: 0.06, keluar: 0.12, fase: 0, tangan: [[0, 'mekar', 'mekar'], [0.42, 'mekar', 'rata'], [3.3, 'mekar', 'mekar']] }, kpusaran: { masuk: 0.06, keluar: 0.12, fase: 0, tangan: [[0, 'mekar', 'mekar'], [0.5, 'kepal', 'mekar'], [3.3, 'mekar', 'mekar']] },
+  ktinjuapi: { masuk: 0.06, keluar: 0.12, fase: 0, tangan: [[0, 'mekar', 'mekar'], [0.14, 'kepal', 'kepal'], [3.3, 'mekar', 'mekar']] }, kseributinju: { masuk: 0.06, keluar: 0.12, fase: 0, tangan: [[0, 'mekar', 'mekar'], [0.14, 'kepal', 'kepal'], [3.3, 'mekar', 'mekar']] },
+  setrum: { masuk: 0.03, keluar: 0.12, fase: 0, tangan: [[0, 'mekar', 'mekar'], [1.5, 'lemas', 'lemas']] }, luncur: { masuk: 0.1, keluar: 0.12, fase: 0, ulang: true, tangan: [[0, 'kepal', 'kepal'], [0.4, 'mekar', 'mekar'], [1.6, 'kepal', 'kepal'], [2.8, 'mekar', 'mekar']] }, jungkir: { masuk: 0.08, keluar: 0.12, fase: 0, ulang: true, tangan: [[0, 'mekar', 'mekar'], [0.36, 'genggam', 'genggam'], [0.7, 'mekar', 'mekar'], [1.2, 'kepal', 'kepal'], [1.86, 'jempol', 'jempol']] },
   celebrate: { masuk: 0.08, keluar: 0.12, ulang: true, tangan: [[0, 'kepal', 'kepal'], [1.72, 'mekar', 'mekar'], [2.45, 'mekar', 'tunjuk']] }, dejected: { masuk: 0.16, keluar: 0.12, tapak: true, ulang: true, tangan: [[0, 'lemas', 'lemas']] },
 };
 // Cara bangkit menurut keadaan akhir jatuhnya, rasa sakit, dan sisa waktu tergeletak: yang segar melenting, yang babak belur bangun tertatih. null = bangkit bawaan klip jatuhnya.
@@ -567,7 +571,7 @@ export function createMotion(body, clips, strides, index) {
     q1.fromArray(out, 0); for (let b = 9; b < HEAD; b++) q1.multiply(q2.fromArray(out, b * 4));
     q2.copy(q1).invert().multiply(q3.setFromAxisAngle(Z, st.look - twist[0] + belokan[0] * (1 - abs(st.look) / 0.8))).multiply(q1).multiply(q3.fromArray(out, HEAD * 4)).toArray(out, HEAD * 4);
     if (carry[0] > 0.01) turn(out, HEAD, X, carry[0] * (0.10 + 0.22 * smooth(-0.3, 0.5, sin(st.clock * 1.9)))); // mata turun ke bola, sesekali mendongak mencari teman
-    st.mood = damp(st.mood, st.once === 'celebrate' ? 1 : st.once === 'dejected' ? -0.55 : 0, 5, dt);
+    st.mood = damp(st.mood, st.once === 'celebrate' || st.once === 'luncur' || st.once === 'jungkir' ? 1 : st.once === 'dejected' ? -0.55 : 0, 5, dt);
     grip(p);
     if (between) { mix(tmp, seen, out, 0.5); show(tmp, dt, lod); } else show(out, dt, lod);
   }

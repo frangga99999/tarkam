@@ -35,22 +35,22 @@ export const DRIBEL = {
 // kit: nomor gambar kostum; tinta & tepi: sablon; manset: kaus dalam; warna: untuk papan skor dan peta. bias: kekuatan khas kampung (ditambahkan ke status kecil dalam kelompok itu).
 export const KAMPUNG = [
   { desa: 'SUMBER LELE', singkat: 'LELE', julukan: 'Operan licin seperti lele', sponsor: ['BENGKEL', 'JAYA MOTOR', 'SERVIS · OLI · TAMBAL BAN'], kit: 0, warna: ['#2b57d6', '#f4efe2'], tinta: ['#f4efe2', '#0b1c56'], manset: '#e9e6de',
-    jurus: 'laser', jurus2: 'dewa', formasi: '4-3-3', taktik: ['sabar', 'seimbang'], bias: { PAS: 4, DRI: 1, PHY: -2 }, bintang: [10, 'efisien'] },
+    jurus: 'laser', jurus2: 'dewa', kiper: 'pusaran', formasi: '4-3-3', taktik: ['sabar', 'seimbang'], bias: { PAS: 4, DRI: 1, PHY: -2 }, bintang: [10, 'efisien'] },
   { desa: 'RAWA JENGKOL', singkat: 'JENGKOL', julukan: 'Tembakannya bikin panas', sponsor: ['WARUNG', 'BU TINI', 'NASI RAMES · ES TEH · KOPI'], kit: 1, warna: ['#d8232f', '#f6d23c'], tinta: ['#f6d23c', '#4d070d'], manset: '#1a1416',
-    jurus: 'api', jurus2: 'hapi', formasi: '4-4-2', taktik: ['seimbang', 'seimbang'], bias: { SHO: 5, DEF: -1 }, bintang: [9, 'buldoser'] },
+    jurus: 'api', jurus2: 'hapi', kiper: 'tinjuapi', formasi: '4-4-2', taktik: ['seimbang', 'seimbang'], bias: { SHO: 5, DEF: -1 }, bintang: [9, 'buldoser'] },
   { desa: 'KEBON TAWON', singkat: 'TAWON', julukan: 'Mengerubung dari segala arah', sponsor: ['MADU', 'BANG KUMIS', 'ASLI · TANPA GULA · BISA COD'], kit: 5, warna: ['#f2c211', '#17171b'], tinta: ['#17171b', '#fbe9a0'], manset: '#17171b',
-    jurus: 'seribu', jurus2: 'tapi', formasi: '4-2-3-1', taktik: ['seimbang', 'tinggi'], bias: { DRI: 5, PAC: 1, PHY: -5 }, bintang: [7, 'pamer'] },
+    jurus: 'seribu', jurus2: 'tapi', kiper: 'seributinju', formasi: '4-2-3-1', taktik: ['seimbang', 'tinggi'], bias: { DRI: 5, PAC: 1, PHY: -5 }, bintang: [7, 'pamer'] },
   { desa: 'MUARA BANDENG', singkat: 'BANDENG', julukan: 'Tembok pantai yang susah roboh', sponsor: ['TAMBAK', 'PAK HAJI', 'BANDENG PRESTO · OTAK-OTAK'], kit: 6, warna: ['#e8e8e2', '#0b7486'], tinta: ['#07505e', '#f4f4ee'], manset: '#0b7486',
-    jurus: 'badai', jurus2: 'dewa', formasi: '5-3-2', taktik: ['seimbang', 'seimbang'], bias: { DEF: 6, KP: 3, PHY: 2, SHO: 1 }, bintang: [4, 'jeda'] },
+    jurus: 'badai', jurus2: 'dewa', kiper: 'tapak', formasi: '5-3-2', taktik: ['seimbang', 'seimbang'], bias: { DEF: 6, KP: 3, PHY: 2, SHO: 1 }, bintang: [4, 'jeda'] },
   { desa: 'LEMBAH DUREN', singkat: 'DUREN', julukan: 'Kulitnya keras, isinya bom', sponsor: ['LAPAK', 'DUREN MANG UJE', 'MATANG POHON · BOLEH ICIP'], kit: 7, warna: ['#6fc21d', '#15181a'], tinta: ['#c8f56a', '#10160c'], manset: '#8fdc22',
-    jurus: 'atom', jurus2: 'hapi', formasi: '3-5-2', taktik: ['langsung', 'seimbang'], bias: { PHY: 7, SHO: 1, PAC: -3, DRI: -2 }, bintang: [8, 'buldoser'] },
+    jurus: 'atom', jurus2: 'hapi', kiper: 'tapak', formasi: '3-5-2', taktik: ['langsung', 'seimbang'], bias: { PHY: 7, SHO: 1, PAC: -3, DRI: -2 }, bintang: [8, 'buldoser'] },
   { desa: 'PUNCAK ANGIN', singkat: 'ANGIN', julukan: 'Lari duluan, mikir belakangan', sponsor: ['SEWA', 'TENDA & SOUND', 'HAJATAN · SUNATAN · 17-AN'], kit: 8, warna: ['#7a2fb8', '#f7b84d'], tinta: ['#f9c566', '#260a3c'], manset: '#f7b84d',
-    jurus: 'topan', jurus2: 'tapi', formasi: '3-4-3', taktik: ['langsung', 'tinggi'], bias: { PAC: 6, DRI: 1, DEF: -4 }, bintang: [11, 'pelari'] },
+    jurus: 'topan', jurus2: 'listrik', kiper: 'pusaran', formasi: '3-4-3', taktik: ['langsung', 'tinggi'], bias: { PAC: 6, DRI: 1, DEF: -4 }, bintang: [11, 'pelari'] },
 ];
 export const JURUS_KET = {
   topan: ['Bola berputar dalam pusaran dan menyapu siapa pun di jalurnya', 'serang'], api: ['Tembakan menyala, kencang, dan sulit ditangkap', 'serang'], seribu: ['Bola memecah jadi belasan bayangan; satu saja yang asli', 'serang'],
   laser: ['Lurus dan secepat kilat, tetapi paling mudah melenceng', 'serang'], atom: ['Bola jatuh di kotak penalti lalu meledak', 'serang'], badai: ['Pusaran angin yang merebut bola dan melempar lawan', 'tahan'],
-  tapi: ['Salto di udara, bola dihantam terbalik dan pulang sebagai naga api', 'serang'], hapi: ['Bola dicungkil tinggi lalu disundul menukik seperti meteor', 'serang'], dewa: ['Terbang ke luar angkasa sambil memeluk bola, lalu menendangnya dari sana', 'serang'],
+  tapi: ['Salto di udara, bola dihantam terbalik dan pulang sebagai naga api', 'serang'], hapi: ['Bola dicungkil tinggi lalu disundul menukik seperti meteor', 'serang'], listrik: ['Bola bermuatan petir: yang di dekatnya kesetrum beberapa detik, yang tertabrak terpental', 'serang'], dewa: ['Terbang ke luar angkasa sambil memeluk bola, lalu menendangnya dari sana', 'serang'],
 };
 export const WASIT = { desa: 'KARANG TARUNA', sponsor: ['', 'WASIT', 'JUJUR · ADIL · KADANG LUPA'], kit: 4, tinta: ['#f2cf2e', '#1a1a1e'], manset: '#1a1a1e' };
 
@@ -127,13 +127,19 @@ export function pemainAsli(k, num) {
 }
 // Perpindahan pemain dalam karier. Orang selalu bertukar dengan pemakai nomor yang sama (nomor = posisi), jadi tiap regu tetap lengkap.
 // susunan: { nomor: [kampung asal pemakai nomor itu di kampung 0..5] }; nomor yang tidak ditulis masih di kampungnya. Berlaku untuk seluruh halaman; tanpa argumen = susunan asli.
-let susunan = {};
-export function pindahkan(baru = {}) { susunan = baru; }
+// julukan: { 'kampung-nomor': nama pilihan pengguna }, dipakai pemain legenda dan bintang tim di versus. Selalu lewat rapikanNama: teksnya masuk ke HTML dan bisa datang dari pemain lain.
+let susunan = {}, julukan = {};
+export function pindahkan(baru = {}, sebutan = {}) { susunan = baru; julukan = sebutan; }
+export const rapikanNama = (s) => (typeof s === 'string' ? s : '').slice(0, 60).normalize('NFD').toUpperCase().replace(/[^A-Z0-9 ]/g, '').replace(/ +/g, ' ').trimStart().slice(0, 12);
+export const julukkan = (k, num, nama) => { nama = rapikanNama(nama).trim(); return nama ? { [`${k}-${num}`]: nama } : {}; };
+const NAMAKU = 'tarkam-nama';
+export function namaKu() { try { return rapikanNama(localStorage.getItem(NAMAKU)).trim(); } catch { return ''; } }
+export function simpanNama(s) { try { localStorage.setItem(NAMAKU, rapikanNama(s).trim()); } catch { /* tidak apa-apa: namanya berlaku untuk kunjungan ini saja */ } }
 const milik = (k, num) => susunan[num]?.[k] ?? k;
-export const pemain = (k, num) => { const a = milik(k, num); return a === k ? pemainAsli(k, num) : { ...pemainAsli(a, num), k }; };
+export const pemain = (k, num) => { const a = milik(k, num); const p = a === k ? pemainAsli(k, num) : { ...pemainAsli(a, num), k }, nama = julukan[`${k}-${num}`]; return nama ? { ...p, nama } : p; };
 export const LAJU = { meledak: 'Meledak', panjang: 'Langkah panjang', rata: 'Rata' };
 export const regu = (k) => Array.from({ length: 16 }, (_, i) => pemain(k, i + 1));
-export const rupaPemain = (k, num) => (k < 0 ? ORANG_WASIT : rupa(milik(k, num), num));
+export const rupaPemain = (k, num) => { if (k < 0) return ORANG_WASIT; const r = rupa(milik(k, num), num), nama = julukan[`${k}-${num}`]; return nama ? [nama, ...r.slice(1)] : r; };
 // Nilai kampung di layar pilih tim: serang, tengah, tahan, dari sebelas pertama.
 export function nilaiKampung(k) {
   const rata = (nums) => Math.round(nums.reduce((a, n) => a + pemain(k, n).nilai, 0) / nums.length);

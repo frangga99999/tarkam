@@ -53,7 +53,7 @@ export function createSuara() {
   const orang = (nama, keras, pan = 0, opsi) => main(nama, keras, pan, { tujuan: saring, laju: acak(0.05), ...opsi });
 
   const HAJAR = { ringan: 'pukul1', berat: 'pukul2', jatuh: 'pukul3', injak: 'pukul2' };
-  const JURUS = { api: 'api', laser: 'laser', topan: 'angin', seribu: 'desir', atom: 'tenaga', tapi: 'api', hapi: 'api', dewa: 'ledak' };
+  const JURUS = { api: 'api', laser: 'laser', topan: 'angin', seribu: 'desir', atom: 'tenaga', tapi: 'api', hapi: 'api', dewa: 'ledak', listrik: 'listrik' };
   let lalu = null, detikDewa = 0, gairah = 0, untukYel = 14, peringatan = 0, tiup = 0;
   function react(e) {
     if (!buf) return; const { type, by, on, kuat, jenis, x = 0, z = 0 } = e, at = on || by || { x, z }, kita = by?.team === 0;
@@ -88,6 +88,11 @@ export function createSuara() {
     if (type === 'pantul') di('bambu', clamp(e.v / 24, 0.15, 0.8), e, { laju: acak(0.08) }); if (type === 'ekstra' || type === 'sergap') di('desir', type === 'ekstra' ? 0.9 : 0.55, by, { laju: 0.85 }); if (type === 'angkat') di('sentuh1', 0.7, by); if (type === 'panggil') di('hiya', 0.35, by, { laju: 0.9 });
     if (type === 'minta') di('hiya', 0.4, by, { laju: 0.82 });
     if (type === 'pamungkas') { di('tenaga', 0.95, by); gairah = 1; orang('kaget', 0.8, 0, { tunda: 0.4 }); }
+    if (type === 'duel') { di('beradu', 1.3, at); di('ledak', 0.5, at, { laju: 1.4 }); if (jenis === 'listrik') di('listrik', 0.8, at); if (e.kiper === 'seributinju' || e.kiper === 'tinjuapi') for (let i = 0, n = e.kiper === 'seributinju' ? 26 : 13; i < n; i++) di(satu(['pukul1', 'pukul2', 'sepak1']), 0.5, at, { tunda: 0.1 + i * 2.2 / n, laju: 1.1 + acak(0.2) - 1 }); orang('kaget', 1); gairah = 1; }
+    if (type === 'tembus') { di('ledak', 1, at, { laju: 1.2 }); di('aduh3', 0.8, at); orang('kaget', 1); }
+    if (type === 'save' && e.jurus) { di('ledak', 0.8, by, { laju: 1.35 }); di('hiya', 0.9, by); orang('sorak', 1.1, 0, { tunda: 0.15 }); gairah = 1; }
+    if (type === 'goal' && e.jurus) { di('ledak', 1, e.by, { laju: 0.9 }); di('bambu', 1, { x: e.by.x > 0 ? 52 : -52, z: 0 }, { tunda: 0.1, laju: 0.7 }); di('jatuh', 1, e.by, { tunda: 1.1, laju: 0.8 }); }
+    if (type === 'setrum') { di('listrik', 0.8, at, { laju: acak(0.08) }); di(satu(['aduh1', 'aduh3']), 0.5, at, { laju: 1.25 }); }
     if (type === 'ledak') { di('ledak', 1.5, at); orang('sorak', 0.9, 0, { tunda: 0.6 }); }
     if (type === 'badai') { di('desir', 1, at, { laju: 0.6 }); gairah = 1; }
   }

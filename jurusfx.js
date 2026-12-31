@@ -1,7 +1,10 @@
 // Efek jurus pamungkas: api, pusaran angin, sinar, ledakan jamur, dan bola bayangan. Hanya tampilan; aturannya di pamungkas.js.
 // Semua dihitung shader dan disembunyikan saat tidak dipakai, jadi permainan biasa tidak menanggung biayanya. Warna ditulis langsung sebagai warna layar (tanpa tone mapping) supaya tetap menyala saat dunia digelapkan.
 import * as THREE from 'three';
-import { PAMUNGKAS, bayangan, ketinggian } from './pamungkas.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { DUEL, PAMUNGKAS, bayangan, dorongan, ketinggian } from './pamungkas.js';
+import { createRusak } from './rusak.js';
+import { RINGAN } from './ringan.js';
 
 const N = 2000, { clamp, lerp, damp } = THREE.MathUtils, TAU = Math.PI * 2, { sin, cos, min, max, exp, random, floor } = Math;
 const API = 0, ASAP = 1, CAHAYA = 2, KEPING = 3; // jenis butiran
@@ -142,6 +145,26 @@ function sayap() {
   group.visible = false; return { group, v };
 }
 
+// Badan tenaga jurus kiper: telapak dan kepalan dari cahaya. +z = arah hadapnya, +y = ujung jari telapak; tinggi telapak sekitar 1.
+const jari = (r, l, x, y, z, rx = 0, rz = 0) => new THREE.CapsuleGeometry(r, l, 4, 10).rotateX(rx).rotateZ(rz).translate(x, y, z);
+const bentukTelapak = () => mergeGeometries([new THREE.SphereGeometry(0.27, 20, 14).scale(1, 1.08, 0.34).translate(0, -0.12, 0), new THREE.SphereGeometry(0.13, 12, 10).scale(1, 1.5, 0.6).translate(-0.17, -0.16, 0.06), ...[[-0.19, 0.24, 0.12], [-0.065, 0.31, 0.03], [0.065, 0.29, -0.03], [0.185, 0.21, -0.12]].map(([x, l, m]) => jari(0.057, l, x - m * 0.2, 0.2 + l / 2, 0, 0.06, m)), jari(0.062, 0.2, -0.34, 0.0, 0.05, 0.1, 0.85)]);
+const bentukKepalan = () => mergeGeometries([new THREE.SphereGeometry(0.15, 14, 10).scale(1.05, 0.95, 0.95), ...[-0.105, -0.035, 0.035, 0.105].map((x) => jari(0.042, 0.1, x, 0.0, 0.125, 0.12)), jari(0.042, 0.1, 0.05, -0.11, 0.1, 0, 1.4), new THREE.CylinderGeometry(0.085, 0.11, 0.42, 12, 1, true).rotateX(Math.PI / 2).translate(0, 0, -0.32)]);
+function wujud(geo, n = 0) { // n: banyaknya salinan (kepalan beruntun)
+  const v = { waktu: u(0), kuat: u(0), warna: u(new THREE.Color()) }, inst = n ? 'instanceMatrix * ' : '', mat = bahan(v, `varying vec3 vP; varying float vT; varying float vK; void main() { vP = position; vec4 mv = modelViewMatrix * ${inst}vec4(position, 1.); vec3 n = normalize(normalMatrix * mat3(${n ? 'instanceMatrix' : 'mat4(1.)'}) * normal); vT = 1. - abs(dot(n, normalize(-mv.xyz))); vK = ${n ? 'length(instanceMatrix[0].xyz)' : '1.'}; gl_Position = projectionMatrix * mv; }`, `
+    uniform float waktu, kuat; uniform vec3 warna; varying vec3 vP; varying float vT, vK;
+    void main() { float n = awan(vP * 7. + vec3(0., -waktu * 2.6, waktu)), garis = smoothstep(.46, .5, n) * smoothstep(.56, .5, n), w = (.20 + 1.25 * pow(vT, 2.2) + .5 * garis + .25 * n) * kuat * min(1., vK * 1.4); gl_FragColor = vec4((warna + vec3(.55) * pow(vT, 5.)) * w, .22 * w); }`, THREE.FrontSide);
+  const m = n ? new THREE.InstancedMesh(geo, mat, n) : new THREE.Mesh(geo, mat); m.visible = false; m.frustumCulled = false; m.renderOrder = 5; return { m, v };
+}
+// Bola pusaran: inti menyala dengan arus melingkar di permukaannya.
+function pusaran() {
+  const v = { waktu: u(0), kuat: u(0), warna: u(new THREE.Color()) }, m = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), bahan(v, 'varying vec3 vP; varying float vT; void main() { vP = position; vec4 mv = modelViewMatrix * vec4(position, 1.); vT = abs(dot(normalize(normalMatrix * normal), normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }', `
+    uniform float waktu, kuat; uniform vec3 warna; varying vec3 vP; varying float vT;
+    float arus(vec3 p, float k) { float a = atan(p.z, p.x), n = awan(p * 2.2 + k); return pow(.5 + .5 * sin(a * 3. + p.y * 9. - waktu * k * 5. + n * 7.), 7.); }
+    void main() { vec3 q = vec3(vP.x, vP.y * cos(.9) - vP.z * sin(.9), vP.y * sin(.9) + vP.z * cos(.9)); float w = arus(vP, 5.) + .8 * arus(q.yzx, 7.) + .6 * arus(q.zxy, 4.), inti = pow(vT, 3.5), tepi = pow(1. - vT, 2.); vec3 c = warna * (.25 + w * .85 + tepi * 1.3) + vec3(1.) * (inti * .28 + w * .20); gl_FragColor = vec4(c * kuat * .72, .42 * kuat); }`, THREE.FrontSide));
+  m.visible = false; m.frustumCulled = false; m.renderOrder = 5; return { m, v };
+}
+const WARNA_KIPER = { tapak: [1, 0.72, 0.22], pusaran: [0.22, 0.6, 1], tinjuapi: [1, 0.34, 0.06], seributinju: [1, 0.9, 0.55] };
+
 export function createJurusFx(scene, ball) {
   const p = butiran(), topan = corong(), badai = corong(), komet = gumpal(9), bola = gumpal(16), topi = gumpal(18), batang = corong(), laser = sinar(), cincin = [], tanda = rajah(), aura = selubung(), garuda = sayap(), jejakKaki = pita(0.17), jejakTangan = [pita(0.075), pita(0.075)], petir = Array.from({ length: 5 }, () => pita(0.06)), bekas = Array.from({ length: 6 }, bekasTanah);
   scene.add(tanda.m, aura.m, garuda.group, jejakKaki.m, ...jejakTangan.map((j) => j.m), ...petir.map((j) => j.m), ...bekas.map((j) => j.m));
@@ -154,11 +177,13 @@ export function createJurusFx(scene, ball) {
   // Bola bayangan: rupanya sama persis dengan bola asli.
   const hantu = Array.from({ length: 10 }, () => { const b = ball.clone(); b.visible = false; b.castShadow = true; scene.add(b); return b; });
   const lampu = { x: 0, y: 0, z: 0, warna: new THREE.Color(), kuat: 0 }, S = { ledak: null, beam: null, gelap: 0, kilat: 0, guncang: 0 }, v3 = new THREE.Vector3(), arah = new THREE.Vector3(), k3 = new THREE.Vector3(), k4 = new THREE.Vector3(), titikKaki = new THREE.Vector3();
+  const rusak = createRusak(scene), telapak = wujud(bentukTelapak()), KEPAL = RINGAN ? 12 : 26, kepalan = wujud(bentukKepalan(), KEPAL), pusar3 = pusaran(), tinju = Array.from({ length: KEPAL }, () => ({ t: 9, lama: 1, x: 0, y: 0, z: 0, s: 1 })), boneka = new THREE.Object3D(); let iTinju = 0;
+  scene.add(telapak.m, kepalan.m, pusar3.m);
   let waktu = 0, urut = 0, hangat = true, jejak = null;
   const acak = (r) => (random() - 0.5) * 2 * r, JINGGA = [1, 0.45, 0.08], BIRU = [0.15, 0.6, 1], TANAH = [0.62, 0.47, 0.32], ANGIN = [0.62, 0.86, 0.95], i2 = (w) => (random() < 0.5 ? w : [0.55, 0.8, 1]), BESAR = { api: 1, atom: 0.7, tapi: 1.12, hapi: 0.95, dewa: 1.75 };
-  const WARNA = { api: JINGGA, atom: [1, 0.62, 0.12], laser: BIRU, topan: [0.42, 0.95, 0.9], seribu: [0.86, 0.5, 1], badai: [1, 0.82, 0.5], tapi: [1, 0.3, 0.05], hapi: [1, 0.6, 0.12], dewa: [1, 0.84, 0.42] }; let urutPetir = 0, urutBekas = 0, usai = null; // usai: jurus terakhir yang lepas, untuk penutup saat gol
+  const WARNA = { api: JINGGA, atom: [1, 0.62, 0.12], laser: BIRU, topan: [0.42, 0.95, 0.9], seribu: [0.86, 0.5, 1], badai: [1, 0.82, 0.5], tapi: [1, 0.3, 0.05], hapi: [1, 0.6, 0.12], dewa: [1, 0.84, 0.42], listrik: [0.62, 0.86, 1] }; let urutPetir = 0, urutBekas = 0, usai = null; // usai: jurus terakhir yang lepas, untuk penutup saat gol
   const kilatan = (x0, y0, z0, x1, y1, z1, warna, liar) => { const j = petir[urutPetir++ % petir.length]; j.v.warna.value.setRGB(...warna); j.sambar(v3.set(x0, y0, z0), k4.set(x1, y1, z1), liar); };
-  const retakkan = (x, z, besar, warna, lama = 7, pilin = 0) => { const b = bekas[urutBekas++ % bekas.length]; Object.assign(b, { t: 0, lama }); b.v.benih.value = random() * 6; b.v.pilin.value = pilin; b.v.warna.value.setRGB(...warna); b.m.position.set(x, 0.025 + 0.002 * (urutBekas % 6), z); b.m.scale.setScalar(besar); };
+  const retakkan = (x, z, besar, warna, lama = 7, pilin = 0, tanah = true) => { if (tanah) rusak.kawah(x, z, besar * 0.52, { kuat: 2.4 + besar * 0.7 }); const b = bekas[urutBekas++ % bekas.length]; Object.assign(b, { t: 0, lama }); b.v.benih.value = random() * 6; b.v.pilin.value = pilin; b.v.warna.value.setRGB(...warna); b.m.position.set(x, 0.025 + 0.002 * (urutBekas % 6), z); b.m.scale.setScalar(besar); };
   const terangi = (x, y, z, warna, kuat) => { if (kuat <= lampu.kuat) return; Object.assign(lampu, { x, y, z, kuat }); lampu.warna.setRGB(...warna); };
   function gelombang(x, y, z, dari, ke, lama, warna, tebal = 0.12, tegak = null) {
     const c = cincin[urut++ % cincin.length]; Object.assign(c, { t: 0, lama, dari, ke }); c.v.warna.value.setRGB(...warna); c.v.tebal.value = tebal; c.m.position.set(x, y, z); if (tegak) c.m.lookAt(v3.set(x, y, z).add(tegak)); else c.m.rotation.set(-Math.PI / 2, 0, 0);
@@ -214,6 +239,14 @@ export function createJurusFx(scene, ball) {
         if (daya > 0) p.tambah(CAHAYA, b.x, b.y, b.z, 0, 0, 0, 0.09, 0.4 + 1.5 * daya + 0.14 * sin(waktu * 38), { warna: W }); if (daya > 0.2 && lewat(t - dt, t, lerp(0.34, 0.12, daya))) gelombang(b.x, b.y, b.z, 1.5 + daya, 0.12, 0.34, i2(W), 0.07, arah.set(acak(1), acak(1), 1)); if (random() < dt * 22 * daya) kilatan(b.x, b.y, b.z, b.x + acak(1.5), b.y + acak(1.5), b.z + acak(1.5), W, 0.4);
       }
       terangi(b.x, b.y + 0.2, b.z, W, 6 + 15 * isi);
+    } else if (jenis === 'listrik') { // petir menyambar dari langit ke kaki, menjalar di badan, lalu terkumpul di bola
+      const acakBadan = (o) => o.set(by.x + acak(0.32), 0.15 + 1.6 * random(), by.z + acak(0.32));
+      if (random() < dt * (10 + 30 * isi)) { acakBadan(k4); const { x, y, z } = k4; acakBadan(k4); kilatan(x, y, z, k4.x, k4.y, k4.z, W, 0.22); }
+      if (random() < dt * (6 + 16 * isi)) { const a = random() * TAU, r = 0.8 + 1.3 * isi * random(); kilatan(by.x, 0.25, by.z, by.x + cos(a) * r, 0.03, by.z + sin(a) * r, W, 0.3); }
+      if (lewat(t - dt, t, 0.36)) { const a = random() * TAU, r = 0.9 + random(), x = by.x + cos(a) * r, z = by.z + sin(a) * r; for (let i = 0; i < 2; i++) kilatan(x + acak(1.4), 11, z + acak(1.4), x, 0.04, z, W, 1.1); sembur(CAHAYA, 12, x, 0.1, z, 4, 0.5, 0.09, { warna: W, berat: 7 }); rusak.kawah(x, z, 0.4, { kuat: 2.4, n: 4 }); S.kilat = max(S.kilat, 0.55); }
+      if (t > 0.6) { p.tambah(CAHAYA, b.x, b.y, b.z, 0, 0, 0, 0.09, 0.35 + 1.1 * isi + 0.2 * random(), { warna: [0.25, 0.5, 1] }); if (random() < dt * 34) kilatan(b.x, b.y, b.z, b.x + acak(0.8), max(0.05, b.y + acak(0.8)), b.z + acak(0.8), W, 0.25); }
+      for (const kaki of pemain.feet) { kaki.getWorldPosition(v3); for (let i = tiap(24 + 40 * isi); i--;) p.tambah(CAHAYA, v3.x + acak(0.1), v3.y + acak(0.08), v3.z + acak(0.1), acak(1.6), 1.2 * random(), acak(1.6), 0.3, 0.07, { warna: W, berat: 5 }); }
+      terangi(b.x, max(0.5, b.y), b.z, W, (6 + 15 * isi) * (0.6 + 0.6 * random()));
     } else { // topan dan badai: angin naik mengitari badan
       const kuat = jenis === 'badai' ? isi : clamp((t - 0.55) / 0.4, 0, 1), f = jenis === 'badai' ? badai : topan;
       Object.assign(f.group, { visible: true }); f.group.position.set(by.x, 0, by.z); f.v.kuat.value = 0.75 * kuat; f.v.lebar.value.set(0.55, 0.9 + 0.7 * kuat); f.v.tinggi.value = 1.2 + 2.2 * kuat; f.v.goyang.value = 0.1; f.v.warna.value.setRGB(...(jenis === 'badai' ? [0.86, 0.74, 0.58] : ANGIN));
@@ -222,10 +255,42 @@ export function createJurusFx(scene, ball) {
     }
   }
 
+  // Kiper mengumpulkan tenaga selama bola masih di jalan.
+  function bersiap(P, dt) {
+    const { k, kiper } = P.duel, K = WARNA_KIPER[kiper]; aura.m.position.set(k.x, 0, k.z); aura.v.warna.value.setRGB(...K); aura.v.kuat.value = min(1, aura.v.kuat.value + dt * 5); tanda.m.position.set(k.x, 0.03, k.z); tanda.m.scale.setScalar(1.7); tanda.v.warna.value.setRGB(...K); tanda.v.kuat.value = aura.v.kuat.value; tanda.v.isi.value = 1;
+    for (let i = random() < dt * 50 ? 2 : 1; i--;) pusar(CAHAYA, k.x, 0.1, k.z, 1.2 * random() + 0.3, 1.6, 2 + 2 * random(), 0.6, 0.09, { warna: K, hambat: 0.5 });
+  }
+  // Adu tenaga di depan gawang. Bola menyemburkan unsurnya ke arah kiper, jurus kiper menahannya, dan tanah di bawah kakinya terbelah.
+  function beradu(P, dt, kv) {
+    const { k, kiper, t } = P.duel, s = k.x > 0 ? 1 : -1, b = ball.position, W = WARNA[P.jenis], K = WARNA_KIPER[kiper], naik = min(1, t / 0.4), u = min(1, t / DUEL), dorong = dorongan(P.duel), tiap = (laju) => { const n = laju * dt * (RINGAN ? 0.5 : 1); return floor(n) + (random() < n % 1 ? 1 : 0); }, temu = b.x + s * 0.2;
+    bersiap(P, dt); jejak = null; const api = P.jenis === 'api' || P.jenis === 'tapi' || P.jenis === 'hapi' || P.jenis === 'dewa' || P.jenis === 'atom';
+    // Serangan: arus unsur dari belakang bola, membelah di sekeliling kiper.
+    for (let i = tiap(api ? 30 + 16 * u : 120 + 80 * u); i--;) { const a = random() * TAU, r = 0.25 * random(), v = 7 + 6 * random(); p.tambah(api ? API : CAHAYA, b.x - s * (0.3 + 1.6 * random()), b.y + sin(a) * r, b.z + cos(a) * r, s * v * 0.5, sin(a) * v * 0.42 + 0.4, cos(a) * v * 0.42, 0.3, api ? 0.42 : 0.16, { warna: W, hambat: 1.4 }); }
+    if (api) { komet.m.visible = true; komet.m.position.set(b.x - s * 0.7, b.y, b.z); komet.m.lookAt(b.x + s * 5, b.y, b.z); komet.m.scale.set(0.36, 0.36, 1.15 + 0.15 * sin(waktu * 40)); komet.v.umur.value = 0.24; komet.v.golak.value = 0.5; }
+    if (P.jenis === 'laser') { S.beam = { a: new THREE.Vector3(b.x - s * 26, b.y + 0.2, b.z * 0.8), b: b.clone(), sisa: 0.5 }; }
+    if (P.jenis === 'topan') { topan.group.visible = true; topan.group.position.set(b.x - s * 1.3, 0, b.z); topan.v.kuat.value = 0.8; topan.v.lebar.value.set(0.5, 1.9); topan.v.tinggi.value = 5; topan.v.goyang.value = 0.3; topan.v.warna.value.setRGB(...ANGIN); }
+    if (P.jenis === 'seribu') hantu.forEach((h, i) => { const a = waktu * 3 + i * TAU / 10, r = 0.75 + 0.2 * sin(waktu * 5 + i); h.visible = true; h.position.set(b.x - s * (0.35 + 0.1 * (i % 3)), b.y + sin(a) * r, b.z + cos(a) * r); h.rotation.set(waktu * 9 + i, waktu * 7, 0); });
+    if (random() < dt * (P.jenis === 'listrik' ? 46 : 14)) { const a = random() * TAU; kilatan(b.x, b.y, b.z, temu + s * random(), max(0.05, b.y + sin(a) * 1.5), b.z + cos(a) * 1.5, P.jenis === 'listrik' || random() < 0.5 ? W : K, 0.5); }
+    // Pertahanan.
+    if (kiper === 'tapak') { const besar = 1.5 + 0.35 * naik + 0.06 * sin(waktu * 30); telapak.m.visible = true; telapak.m.position.set(temu + s * 0.22, 1.28 + 0.1 * naik, b.z); telapak.m.rotation.set(0, -s * Math.PI / 2, 0); telapak.m.scale.setScalar(besar * (0.3 + 0.7 * naik)); telapak.v.kuat.value = naik * (0.5 + 0.14 * sin(waktu * 21)); telapak.v.warna.value.setRGB(...K); if (lewat(t - dt, t, 0.42)) gelombang(temu, b.y, b.z, 0.3, 2.7, 0.5, K, 0.09, arah.set(s, 0, 0)); }
+    if (kiper === 'pusaran') { pusar3.m.visible = true; pusar3.m.position.set(temu + s * 0.12, b.y - 0.02, b.z); pusar3.m.scale.setScalar(0.24 + 0.34 * naik + 0.12 * u + 0.02 * sin(waktu * 44)); pusar3.v.kuat.value = naik; pusar3.v.warna.value.setRGB(...K); for (let i = tiap(90); i--;) { const a = random() * TAU, r = 0.7 + 0.5 * random(); p.tambah(CAHAYA, temu + acak(0.2), b.y + sin(a) * r, b.z + cos(a) * r, 0, cos(a) * 6 - sin(a) * 2, -sin(a) * 6 - cos(a) * 2, 0.3, 0.1, { warna: K, hambat: 0.6 }); } }
+    if (kiper === 'tinjuapi' || kiper === 'seributinju') {
+      const banyak = kiper === 'seributinju'; for (let i = tiap(banyak ? 52 : 15); i--;) { const a = random() * TAU, r = (banyak ? 0.85 : 0.5) * Math.sqrt(random()); Object.assign(tinju[iTinju++ % KEPAL], { t: 0, lama: banyak ? 0.2 : 0.26, x: k.x + s * 0.25, y: 1.3 + sin(a) * r, z: b.z + cos(a) * r, s: banyak ? 0.8 + 0.5 * random() : 1.5 + 0.4 * random() }); }
+      kepalan.m.visible = true; kepalan.v.kuat.value = 0.85; kepalan.v.warna.value.setRGB(...K);
+      tinju.forEach((f, i) => { const lama = f.t; f.t += dt; const w = f.t / f.lama, x = lerp(f.x, temu - s * 0.12, min(1, w)); boneka.position.set(x, lerp(f.y, lerp(b.y, f.y, 0.55), min(1, w)), lerp(f.z, lerp(b.z, f.z, 0.55), min(1, w))); boneka.rotation.set(0, -s * Math.PI / 2, 0); boneka.scale.setScalar(w < 1.25 ? f.s * min(1, w * 4) * (w > 1 ? 1 - (w - 1) * 4 : 1) : 0); boneka.updateMatrix(); kepalan.m.setMatrixAt(i, boneka.matrix); if (!banyak && w < 1) p.tambah(API, x, boneka.position.y, boneka.position.z, s * 1.5, 0.6, 0, 0.3, 0.42, { hambat: 1 }); if (lama < f.lama && f.t >= f.lama) { sembur(CAHAYA, banyak ? 2 : 6, temu, boneka.position.y, boneka.position.z, 4, 0.25, 0.1, { warna: K }); if (!banyak) gelombang(temu, boneka.position.y, boneka.position.z, 0.1, 0.9, 0.25, K, 0.12, arah.set(s, 0, 0)); } }); kepalan.m.instanceMatrix.needsUpdate = true;
+    }
+    // Titik temu: percikan, cincin tegak, cahaya; di tanah: retakan melebar dan parit di belakang tumit kiper.
+    p.tambah(CAHAYA, temu, b.y, b.z, 0, 0, 0, 0.08, 0.55 + 0.3 * u + 0.3 * random(), { warna: random() < 0.5 ? W : K }); for (let i = tiap(60); i--;) { const a = random() * TAU, v = 5 + 6 * random(); p.tambah(CAHAYA, temu, b.y, b.z, acak(2), sin(a) * v, cos(a) * v, 0.5, 0.07, { warna: [1, 0.95, 0.8], berat: 9 }); }
+    if (lewat(t - dt, t, lerp(0.36, 0.2, u))) { gelombang(temu, b.y, b.z, 0.2, 2 + 1.6 * u, 0.4, random() < 0.5 ? W : K, 0.1, arah.set(s, 0, 0)); gelombang(k.x, 0.05, k.z, 0.4, 3 + 2 * u, 0.6, K, 0.12); sembur(ASAP, 5, k.x, 0.1, k.z, 4, 0.8, 0.9, { warna: TANAH }); S.guncang = max(S.guncang, 0.5); }
+    if (lewat(t - dt, t, 0.5)) { retakkan(k.x + acak(0.4), k.z + acak(0.8), 1.4 + u, K, 5, 0, false); for (const f of kv.feet) { f.getWorldPosition(v3); rusak.kawah(v3.x + s * 0.12, v3.z, 0.34 + 0.16 * u, { alur: true, a: 0, kuat: 1.8, n: 4, ax: s * 1.5 }); } }
+    terangi(temu - s * 0.6, b.y + 0.5, b.z, dorong > 0 ? W : K, 7 + 4 * random() + 5 * u);
+  }
   // Bola sudah lepas: ekor yang mengikuti jalurnya. Butiran disebar menurut jarak, jadi rapat juga saat bolanya kencang.
   function melayang(g, P, dt) {
-    const b = ball.position, J = P.jenis; jejak ??= b.clone(); const d = jejak.distanceTo(b), dx = b.x - jejak.x, dy = b.y - jejak.y, dz = b.z - jejak.z, tiap = (per, f) => { const n = min(40, Math.ceil(d * per)); for (let i = 0; i < n; i++) { const w = (i + random()) / n; f(jejak.x + dx * w, max(0.08, jejak.y + dy * w), jejak.z + dz * w); } };
+    const b = ball.position, J = P.jenis; if (P.duel) bersiap(P, dt); jejak ??= b.clone(); const d = jejak.distanceTo(b), dx = b.x - jejak.x, dy = b.y - jejak.y, dz = b.z - jejak.z, tiap = (per, f) => { const n = min(40, Math.ceil(d * per)); for (let i = 0; i < n; i++) { const w = (i + random()) / n; f(jejak.x + dx * w, max(0.08, jejak.y + dy * w), jejak.z + dz * w); } };
     if (d > 0.01 && d < 8) arah.set(dx, dy, dz).normalize();
+    // Bola yang melintas rendah membajak tanah: alur memanjang dengan bibir terangkat. Laser dan listrik lebih sempit, bayangan hampir tidak menggores.
+    if (b.y < 2.4 && d < 8 && J !== 'atom' && lewat(jejak.x, b.x, J === 'laser' ? 1.6 : 1.15)) rusak.kawah(b.x, b.z, { seribu: 0.3, laser: 0.5, listrik: 0.45, topan: 1.0, dewa: 1.15 }[J] ?? 0.72, { alur: true, a: Math.atan2(arah.z, arah.x), kuat: 3.6, n: 5, ax: arah.x * 1.6, az: arah.z * 1.6 });
     if (J === 'api' || J === 'tapi' || J === 'hapi' || J === 'dewa' || (J === 'atom' && !P.meledak)) {
       const besar = BESAR[J], bakar = J !== 'atom'; komet.m.visible = true; komet.m.position.copy(b).addScaledVector(arah, -0.75 * besar); komet.m.lookAt(v3.copy(b).addScaledVector(arah, 5)); komet.m.scale.set(0.52 * besar, 0.52 * besar, 1.35 * besar); komet.v.umur.value = 0.26; komet.v.golak.value = 0.4; if (J === 'api') { garuda.group.visible = true; garuda.group.position.copy(b); garuda.group.quaternion.copy(komet.m.quaternion); garuda.group.scale.setScalar(0.75 + 0.35 * min(1, P.t * 4)); garuda.v.kuat.value = min(1, P.t * 9); }
       tiap(bakar ? 6 : 3, (x, y, z) => { p.tambah(API, x + acak(0.2), y + acak(0.2), z + acak(0.2), acak(0.8), 0.5 + acak(0.6), acak(0.8), 0.5, 0.95 * besar); if (random() < 0.5) p.tambah(ASAP, x, y + 0.2, z, acak(0.5), 0.9, acak(0.5), 1.1, 1.1, { warna: [0.18, 0.15, 0.14] }); if (random() < 0.6) p.tambah(CAHAYA, x, y, z, acak(3), random() * 3, acak(3), 0.7, 0.08, { warna: JINGGA, berat: 5 }); });
@@ -233,6 +298,12 @@ export function createJurusFx(scene, ball) {
     } else if (J === 'topan') {
       topan.group.visible = true; topan.group.position.set(b.x, 0, b.z); topan.v.kuat.value = min(1, topan.v.kuat.value + dt * 6); topan.v.lebar.value.set(0.7, 2.5); topan.v.tinggi.value = 6.2; topan.v.goyang.value = 0.3; topan.v.warna.value.setRGB(...ANGIN);
       tiap(4, (x, y, z) => { pusar(ASAP, x, 0.2, z, 0.8 + random(), 5, 1.2, 0.9, 1.1, { warna: TANAH }); if (random() < 0.5) pusar(KEPING, x, 0.3, z, 1 + random(), 6, 4 * random(), 1, 0.06, { warna: random() < 0.6 ? [0.16, 0.25, 0.06] : [0.26, 0.14, 0.07], berat: 4 }); }); terangi(b.x, 1.5, b.z, ANGIN, 7); if (random() < dt * 15) { const a = random() * TAU; kilatan(b.x + cos(a) * 2.2, 4 + 2 * random(), b.z + sin(a) * 2.2, b.x + cos(a + 0.8) * 0.8, 0.1, b.z + sin(a + 0.8) * 0.8, [0.6, 0.95, 1], 1.3); } if (lewat(jejak.x, b.x, 4)) { retakkan(b.x, b.z, 1.5, ANGIN, 5, 1); gelombang(b.x, 0.06, b.z, 0.8, 3.2, 0.5, ANGIN, 0.1); }
+    } else if (J === 'listrik') { // bola petir: busur ke tanah dan ke orang yang dilewatinya
+      tiap(5, (x, y, z) => { p.tambah(CAHAYA, x + acak(0.15), y + acak(0.15), z + acak(0.15), acak(1), acak(1), acak(1), 0.35, 0.34, { warna: [0.25, 0.55, 1] }); if (random() < 0.7) p.tambah(CAHAYA, x, y, z, acak(4), 3 * random(), acak(4), 0.5, 0.07, { warna: WARNA.listrik, berat: 7 }); });
+      p.tambah(CAHAYA, b.x, b.y, b.z, 0, 0, 0, 0.08, 1.3 + 0.4 * random(), { warna: [0.35, 0.65, 1] });
+      for (let i = 0; i < 2; i++) if (random() < dt * 40) { const a = random() * TAU, r = 1 + 2.6 * random(); kilatan(b.x, b.y, b.z, b.x + cos(a) * r, 0.03, b.z + sin(a) * r, WARNA.listrik, 0.5); }
+      for (const q of g.players) if (q.team !== P.team && random() < dt * 22 && Math.hypot(q.x - b.x, q.z - b.z) < 4) kilatan(b.x, b.y, b.z, q.x, 0.4 + random(), q.z, WARNA.listrik, 0.45);
+      if (lewat(jejak.x, b.x, 4)) gelombang(b.x, b.y, b.z, 0.2, 1.7, 0.4, WARNA.listrik, 0.08, arah); terangi(b.x, b.y, b.z, WARNA.listrik, 16 + 14 * random());
     } else if (J === 'laser') {
       S.beam = { a: S.beam?.a || new THREE.Vector3(P.dari.x, P.dari.y, P.dari.z), b: b.clone(), sisa: 0.75 }; tiap(1.5, (x, y, z) => p.tambah(CAHAYA, x, y, z, acak(1.4), acak(1.4), acak(1.4), 0.7, 0.11, { warna: BIRU })); if (lewat(jejak.x, b.x, 6)) gelombang(b.x, b.y, b.z, 0.2, 1.5, 0.5, BIRU, 0.08, arah); terangi(b.x, b.y, b.z, BIRU, 30); tiap(2.4, (x, y, z) => { const s = Math.hypot(x - P.dari.x, z - P.dari.z) * 2.2; for (const f of [0, Math.PI]) p.tambah(CAHAYA, x - arah.z * 0.42 * cos(s + f), y + 0.42 * sin(s + f), z + arah.x * 0.42 * cos(s + f), 0, 0, 0, 0.65, 0.12, { warna: f ? [0.7, 0.4, 1] : [0.3, 0.9, 1] }); }); if (lewat(jejak.x, b.x, 3.5)) { retakkan(b.x, b.z, 0.8, BIRU, 4); kilatan(b.x, b.y, b.z, b.x + acak(1.6), 0.05, b.z + acak(1.6), BIRU, 0.5); }
     } else if (J === 'seribu' && P.palsu) hantu.forEach((h, i) => { h.visible = true; bayangan(P, b, i, h.position); h.rotation.set(waktu * 9 + i, waktu * 7 + i * 2, 0); if (random() < dt * 34) { const w = 0.55 + 0.45 * sin(i * 2.1); p.tambah(CAHAYA, h.position.x, h.position.y, h.position.z, 0, 0, 0, 0.35, 0.34, { warna: [w, 0.75, 1.3 - w] }); } });
@@ -243,17 +314,22 @@ export function createJurusFx(scene, ball) {
     lampu, get gelap() { return S.gelap; }, get kilat() { return S.kilat; }, takeShake() { const s = S.guncang; S.guncang = 0; return s; },
     react(e) {
       const b = ball.position;
-      if (e.type === 'pamungkas') { for (const j of [jejakKaki, ...jejakTangan]) j.segar = false; retakkan(e.by.x, e.by.z, 1.5, WARNA[e.jenis], 6, e.jenis === 'topan' || e.jenis === 'badai' ? 1 : 0); gelombang(e.by.x, 0.05, e.by.z, 0.3, 2.6, 0.7, e.jenis === 'laser' ? BIRU : e.jenis === 'api' || e.jenis === 'atom' ? JINGGA : ANGIN); jejak = null; S.beam = null; }
+      if (e.type === 'pamungkas') { for (const j of [jejakKaki, ...jejakTangan]) j.segar = false; retakkan(e.by.x, e.by.z, 1.5, WARNA[e.jenis], 6, e.jenis === 'topan' || e.jenis === 'badai' ? 1 : 0, false); gelombang(e.by.x, 0.05, e.by.z, 0.3, 2.6, 0.7, e.jenis === 'laser' ? BIRU : e.jenis === 'api' || e.jenis === 'atom' ? JINGGA : ANGIN); jejak = null; S.beam = null; }
       if (e.type === 'shot' && e.pamungkas) {
-        const w = e.gaya === 'laser' ? BIRU : e.gaya === 'topan' ? ANGIN : e.gaya === 'seribu' ? [0.95, 0.8, 1] : JINGGA, s = v3.set(e.by.dx, 0.1, e.by.dz).clone();
+        const w = e.gaya === 'laser' ? BIRU : e.gaya === 'listrik' ? WARNA.listrik : e.gaya === 'topan' ? ANGIN : e.gaya === 'seribu' ? [0.95, 0.8, 1] : JINGGA, s = v3.set(e.by.dx, 0.1, e.by.dz).clone();
         gelombang(b.x, b.y, b.z, 0.2, 3.4, 0.45, w, 0.1, s); gelombang(e.by.x, 0.05, e.by.z, 0.4, 4.5, 0.6, w, 0.16); sembur(CAHAYA, 34, b.x, b.y, b.z, 7, 0.55, 0.16, { warna: w }); sembur(ASAP, 16, e.by.x, 0.1, e.by.z, 3.5, 0.9, 1.1, { warna: TANAH }); if (w === JINGGA) sembur(API, 18, b.x, b.y, b.z, 3, 0.5, 0.8); S.kilat = 0.8; S.guncang = 1.3; jejak = b.clone(); usai = { jenis: e.gaya, t: waktu }; retakkan(e.by.x, e.by.z, 2.3, w, 8, e.gaya === 'topan' ? 1 : 0); for (let i = 1; i < 4; i++) gelombang(b.x + e.by.dx * i * 1.1, b.y, b.z + e.by.dz * i * 1.1, 0.1, 2.6 - 0.5 * i, 0.3 + 0.12 * i, w, 0.07, s); for (let i = 0; i < 26; i++) p.tambah(CAHAYA, b.x, b.y, b.z, e.by.dx * 16 * random() + acak(2.4), acak(2.4), e.by.dz * 16 * random() + acak(2.4), 0.5, 0.1, { warna: w, hambat: 3 });
       }
       // Penutup: jurus yang berbuah gol meledak di mulut gawang menurut unsurnya, dan bola bayangan kembali menjadi satu.
-      if (e.type === 'goal' && usai && waktu - usai.t < 6) {
+      if (e.type === 'goal' && usai && e.jurus) { rusak.kawah(b.x - Math.sign(b.x) * 2.4, b.z, 2.2, { kuat: 6.5 }); for (let i = -1; i < 2; i += 2) rusak.kawah(Math.sign(b.x) * 52.4, i * 3.66, 0.6, { kuat: 5 }); if (usai.jenis === 'listrik') for (let i = 0; i < 5; i++) kilatan(b.x + acak(1), 9, b.z + acak(3), Math.sign(b.x) * 52.5, 2.4 * random(), acak(3.6), WARNA.listrik, 1);
         const w = WARNA[usai.jenis]; S.kilat = 1.4; S.guncang = max(S.guncang, 2); gelombang(b.x, b.y, b.z, 0.3, 7, 0.7, w, 0.1, arah.set(Math.sign(b.x), 0.1, 0)); gelombang(b.x, 0.06, b.z, 0.5, 9, 0.9, w, 0.14); retakkan(b.x - Math.sign(b.x) * 1.4, b.z, 3, w, 9, usai.jenis === 'topan' ? 1 : 0); sembur(CAHAYA, 70, b.x, b.y, b.z, 9, 1.1, 0.17, { warna: w, berat: 5 });
         if (usai.jenis === 'dewa') for (let i = 0; i < 5; i++) { const a = random() * TAU; kilatan(b.x + cos(a) * 3, 16, b.z + sin(a) * 3, b.x + cos(a) * 1.5, 0.05, b.z + sin(a) * 1.5, w, 1.8); } if (['api', 'atom', 'tapi', 'hapi', 'dewa'].includes(usai.jenis)) sembur(API, 60, b.x, b.y, b.z, 5, 1, 1.7); if (usai.jenis === 'topan') for (let i = 0; i < 60; i++) pusar(i % 3 ? KEPING : ASAP, b.x, 0.2, b.z, 0.6 + 2 * random(), 7, 3 + 4 * random(), 1.5, i % 3 ? 0.08 : 1.3, { warna: i % 3 ? [0.17, 0.26, 0.07] : TANAH, berat: 4 });
         if (usai.jenis === 'laser') for (let i = 0; i < 5; i++) kilatan(b.x, b.y, b.z, b.x - Math.sign(b.x) * 2 * random(), 2.6 * random(), b.z + acak(3.4), BIRU, 0.8); if (usai.jenis === 'seribu') hantu.forEach((h) => { const c = new THREE.Color().setHSL(random(), 0.85, 0.6); for (let i = 0; i < 9; i++) p.tambah(CAHAYA, h.position.x, h.position.y, h.position.z, (b.x - h.position.x) * 2.4 + acak(1), (b.y - h.position.y) * 2.4 + acak(1), (b.z - h.position.z) * 2.4 + acak(1), 0.55, 0.16, { warna: [c.r, c.g, c.b], hambat: 0.6 }); }); usai = null;
       }
+      if (e.type === 'duel') { S.kilat = max(S.kilat, 1); S.guncang = 2; jejak = null; for (const f of tinju) f.t = 9; retakkan(e.on.x, e.on.z, 2.4, WARNA_KIPER[e.kiper], 6); }
+      if (e.type === 'tembus' || (e.type === 'save' && e.jurus)) { // salah satunya menyerah
+        const w = e.type === 'save' ? WARNA_KIPER[e.jurus] : WARNA[usai?.jenis] || JINGGA, s = Math.sign(b.x), tuju = e.type === 'save' ? -s : s; S.kilat = 1.6; S.guncang = 3; for (let i = 0; i < 4; i++) gelombang(b.x + tuju * i * 0.7, b.y, b.z, 0.2, 4.4 - 0.7 * i, 0.35 + 0.12 * i, w, 0.1, arah.set(1, 0, 0)); gelombang(b.x, 0.06, b.z, 0.5, 9, 0.8, w, 0.13); sembur(CAHAYA, 80, b.x, b.y, b.z, 11, 0.9, 0.16, { warna: w, berat: 5 }, tuju * 7); sembur(ASAP, 26, b.x, 0.2, b.z, 7, 1.1, 1.5, { warna: TANAH }); rusak.kawah(b.x, b.z, 1.7, { kuat: 6 }); for (let i = 0; i < 4; i++) kilatan(b.x, b.y, b.z, b.x + tuju * 4 * random(), 3 * random(), b.z + acak(3), w, 0.8);
+      }
+      if (e.type === 'setrum') { S.guncang = max(S.guncang, 0.4); for (let i = 0; i < 3; i++) kilatan(b.x, b.y, b.z, e.on.x + acak(0.2), 0.4 + random(), e.on.z + acak(0.2), WARNA.listrik, 0.6); }
       if (e.type === 'save' && e.pamungkas) { gelombang(b.x, b.y, b.z, 0.2, 3.6, 0.45, WARNA[usai?.jenis] || ANGIN, 0.1, arah.set(1, 0.1, 0)); sembur(CAHAYA, 30, b.x, b.y, b.z, 7, 0.6, 0.13, { warna: WARNA[usai?.jenis] || ANGIN }); S.guncang = 1.6; }
       if (e.type === 'badai') { usai = null; retakkan(e.by.x, e.by.z, 2.6, WARNA.badai, 7, 1); gelombang(e.by.x, 0.05, e.by.z, 0.5, 6, 0.7, [0.9, 0.78, 0.6], 0.16); sembur(ASAP, 24, e.by.x, 0.15, e.by.z, 6, 1, 1.4, { warna: TANAH }); S.guncang = 1; }
       if (e.type === 'padam') { sembur(ASAP, 26, b.x, b.y, b.z, 5, 1, 1.3, { warna: [0.75, 0.72, 0.68] }); gelombang(b.x, 0.3, b.z, 0.5, 5, 0.6, ANGIN); }
@@ -270,14 +346,19 @@ export function createJurusFx(scene, ball) {
       waktu = waktuKini; p.update(waktu); lampu.kuat *= exp(-9 * dt); S.kilat *= exp(-7 * dt);
       const P = g.pamungkas, B = g.badai, mengisi = P && !P.lepas; S.gelap = damp(S.gelap, mengisi ? min(1, P.t * 5) : 0, mengisi ? 9 : 5, dt);
       komet.m.visible = garuda.group.visible = false; for (const h of hantu) h.visible = false;
-      if (mengisi) mengumpul(P, dt, daftar[g.players.indexOf(P.by)]); else if (P && !g.goal) melayang(g, P, dt); else jejak = null;
+      telapak.m.visible = pusar3.m.visible = kepalan.m.visible = false; const adu = P?.duel?.mulai && !g.goal;
+      if (mengisi) mengumpul(P, dt, daftar[g.players.indexOf(P.by)]); else if (adu) beradu(P, dt, daftar[g.players.indexOf(P.duel.k)]); else if (P && !g.goal) melayang(g, P, dt); else jejak = null;
+      if (adu) S.gelap = damp(S.gelap, 0.85, 8, dt);
+      g.players.forEach((q) => { if (q.action !== 'setrum' || q.move !== 'stun') return; if (q.moveT < 1.6) { if (random() < dt * 20) kilatan(q.x + acak(0.25), 0.1 + 0.5 * random(), q.z + acak(0.25), q.x + acak(0.3), 1 + 0.9 * random(), q.z + acak(0.3), WARNA.listrik, 0.3); if (random() < dt * 30) p.tambah(CAHAYA, q.x + acak(0.3), 1.7 * random(), q.z + acak(0.3), acak(2), 2 * random(), acak(2), 0.35, 0.07, { warna: WARNA.listrik, berat: 7 }); } if (q.moveT > 0.8 && random() < dt * 14) p.tambah(ASAP, q.x + acak(0.15), 1.6, q.z + acak(0.15), acak(0.2), 0.9, acak(0.2), 1.2, 0.5, { warna: [0.24, 0.23, 0.22] }); }); // korban setrum: busur di badan, lalu berasap
+      const aktif = !!(P || B || g.goal?.jurus); rusak.update(dt, aktif); if (!aktif) for (const b of bekas) if (b.t < b.lama) b.t += b.lama * dt / 0.9; // permainan biasa: tanahnya pulih
       // Pertunjukan di badan memudar sesudah kaki mengenai bola; jejak kakinya masih menyapu mengikuti ayunan lanjutan.
-      const k = exp(-4.5 * dt); if (!mengisi) { tanda.v.kuat.value *= k; aura.v.kuat.value *= k; for (const j of [jejakKaki, ...jejakTangan]) j.v.kuat.value *= k; if (P?.by && jejakKaki.v.kuat.value > 0.05) { const q = daftar[g.players.indexOf(P.by)]; jejakKaki.ikut(q.feet[1].getWorldPosition(titikKaki)); q.hands.forEach((h, i) => jejakTangan[i].ikut(h.getWorldPosition(v3))); } }
+      const k = exp(-4.5 * dt); if (!mengisi && !P?.duel) { tanda.v.kuat.value *= k; aura.v.kuat.value *= k; for (const j of [jejakKaki, ...jejakTangan]) j.v.kuat.value *= k; if (P?.by && jejakKaki.v.kuat.value > 0.05) { const q = daftar[g.players.indexOf(P.by)]; jejakKaki.ikut(q.feet[1].getWorldPosition(titikKaki)); q.hands.forEach((h, i) => jejakTangan[i].ikut(h.getWorldPosition(v3))); } }
       for (const o of [tanda, aura, jejakKaki, ...jejakTangan]) o.m.visible = o.v.kuat.value > 0.03;
       for (const j of petir) { j.sisa -= dt; j.m.visible = j.sisa > 0; j.v.kuat.value = clamp(j.sisa * 14, 0, 1) * (0.6 + 0.6 * random()); }
       for (const b of bekas) { b.t += dt; b.m.visible = b.t < b.lama; b.v.umur.value = b.t / b.lama; }
       // Pusaran memudar pelan setelah jurusnya selesai.
       if (!(P?.jenis === 'topan')) topan.v.kuat.value = max(0, topan.v.kuat.value - dt * 1.8); topan.group.visible = topan.v.kuat.value > 0.01;
+      if (g.goal?.jurus && ['api', 'tapi', 'hapi', 'dewa', 'atom'].includes(g.goal.jurus) && g.goal.t < 3.4 && random() < dt * 60) { const s = Math.sign(ball.position.x); p.tambah(API, s * (52.6 + 2 * random()), 0.2 + 1.2 * random(), acak(3.6), acak(0.3), 1.4, acak(0.3), 0.7, 0.9, { hambat: 1 }); p.tambah(ASAP, s * (53 + 2 * random()), 1.5, acak(3.4), acak(0.4), 1.6, acak(0.4), 1.5, 1.3, { warna: [0.15, 0.13, 0.12] }); }
       if (B && random() < dt * 11) { const a = random() * TAU; kilatan(B.x + cos(a) * 2.8, 6 + 2 * random(), B.z + sin(a) * 2.8, B.x + cos(a + 1) * 1, 0.1, B.z + sin(a + 1) * 1, WARNA.badai, 1.6); } if (B && lewat(B.t - dt, B.t, 0.5)) { gelombang(B.x, 0.06, B.z, 1, 5.5, 0.7, WARNA.badai, 0.1); retakkan(B.x, B.z, 1.7, WARNA.badai, 4, 1); }
       if (B) {
         const naik = min(1, B.t * 3) * min(1, max(0, (4.2 - B.t) * 2.5)); badai.group.position.set(B.x, 0, B.z); badai.v.kuat.value = naik; badai.v.lebar.value.set(0.75, 3.4); badai.v.tinggi.value = 9.5; badai.v.goyang.value = 0.42; badai.v.warna.value.setRGB(0.88, 0.76, 0.60);
@@ -299,8 +380,8 @@ export function createJurusFx(scene, ball) {
         if (t < 0.9) terangi(L.x, 2.5, L.z, JINGGA, 90 * (1 - t)); if (t > 3) S.ledak = null;
       }
       for (const c of cincin) { c.t += dt; const w = c.t / c.lama; c.m.visible = w < 1; if (w >= 1) continue; c.m.scale.setScalar(lerp(c.dari, c.ke, 1 - (1 - w) ** 2.4)); c.v.umur.value = w; c.v.waktu.value = waktu; }
-      for (const f of [topan, badai, batang]) f.v.waktu.value = waktu; for (const f of [komet, bola, topi, laser, tanda, aura, garuda]) f.v.waktu.value = waktu;
-      if (hangat) { hangat = false; for (const o of [p.points, topan.group, badai.group, batang.group, komet.m, bola.m, topi.m, laser.m, cincin[0].m, tanda.m, aura.m, garuda.group, jejakKaki.m, bekas[0].m]) o.visible = true; } // bingkai pertama: shader dikompilasi saat memuat, bukan di tengah jurus
+      for (const f of [topan, badai, batang]) f.v.waktu.value = waktu; for (const f of [komet, bola, topi, laser, tanda, aura, garuda, telapak, kepalan, pusar3]) f.v.waktu.value = waktu;
+      if (hangat) { hangat = false; for (const o of [p.points, topan.group, badai.group, batang.group, komet.m, bola.m, topi.m, laser.m, cincin[0].m, tanda.m, aura.m, garuda.group, jejakKaki.m, bekas[0].m, telapak.m, kepalan.m, pusar3.m]) o.visible = true; } // bingkai pertama: shader dikompilasi saat memuat, bukan di tengah jurus
     },
   };
 }

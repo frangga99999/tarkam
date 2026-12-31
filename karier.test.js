@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { karierBaru, catat, latih, bisaLatih, lawanBerikut, pemainKarier, periksa, klasemen, peringkat, targetLaga, teksTarget, tercapai, kemajuan, targetMusim, tawaran, incaran, musimBaru, kabarBursa, dicoret, unggulan, BATAS, BURSA } from './karier.js';
-import { KAMPUNG, pemain, rupaPemain, pindahkan } from './tim.js';
+import { KAMPUNG, pemain, rupaPemain, pindahkan, julukkan, rapikanNama } from './tim.js';
 import { createGame } from './game.js';
 
 const stat = (o) => ({ gol: 0, asis: 0, tembak: 0, rebut: 0, umpan: 0, kecoh: 0, ...o });
@@ -78,4 +78,10 @@ test('simpanan lama tetap terbaca; yang rusak ditolak atau dirapikan', () => {
   const lama = periksa({ k: 0, num: 10, naik: { PAC: 2 }, poin: 6, musim: 1, hasil: [[1, 2, 1, 2, 8.1]], juara: 0, main: 1, gol: 2, jumlah: 8.1 }); assert.equal(lama.asal, 0); assert.equal(lama.percaya, 50); assert.equal(lama.poin, 6); assert.equal(lama.naik.PAC, 2); assert.equal(klasemen(lama).find((t) => t.k === 0).poin, 3); assert.deepEqual(lama.susunan, {});
   const pernahPindah = periksa({ k: 5, asal: 0, num: 10, musim: 2 }); assert.deepEqual(pernahPindah.susunan[10], [5, 1, 2, 3, 4, 0]); assert.deepEqual(periksa({ k: 1, num: 7, susunan: { 3: [0, 0, 2, 3, 4, 5], 99: [1, 0, 2, 3, 4, 5], 4: [1, 0, 2, 3, 4, 5] }, bursa: [[4, 0, 1], [4, 0, 0], 'x'] }).bursa, [[4, 0, 1]]);
   const d = musim(karierBaru(3, 5, 77)); assert.deepEqual(periksa(JSON.parse(JSON.stringify(d))), { ...d, naik: { PAC: 0, SHO: 0, PAS: 0, DRI: 0, DEF: 0, PHY: 0 } });
+});
+
+test('nama pilihan: dibersihkan, dipakai di kartu dan punggung kaus, dan tidak menempel ke pemain lain', () => {
+  assert.equal(rapikanNama('<img src=x onerror=1>'), 'IMG SRCX ONE'); assert.equal(rapikanNama('  José   "Bom"  '), 'JOSE BOM '); for (const v of [null, 5, {}, ['A'], undefined]) assert.equal(rapikanNama(v), '');
+  const asli = pemain(2, 9).nama; try { pindahkan({}, julukkan(2, 9, 'si petir')); assert.equal(pemain(2, 9).nama, 'SI PETIR'); assert.equal(rupaPemain(2, 9)[0], 'SI PETIR'); assert.notEqual(pemain(2, 10).nama, 'SI PETIR'); assert.notEqual(pemain(1, 9).nama, 'SI PETIR'); assert.deepEqual(julukkan(2, 9, ' <> '), {}); } finally { pindahkan(); }
+  assert.equal(pemain(2, 9).nama, asli);
 });

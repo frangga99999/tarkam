@@ -1,6 +1,6 @@
 // Karier legenda yang tersimpan di browser: satu pemain, musim lima laga dengan klasemen enam kampung, target pelatih, poin latihan, pindah kampung, dan bursa pemain antarmusim.
 // Hitungannya murni, supaya bisa diuji. Laga kampung lain diundi dari benih karier, jadi klasemen selalu sama tanpa perlu disimpan.
-import { KAMPUNG, STATUS, pemainAsli, naikkan } from './tim.js';
+import { KAMPUNG, STATUS, pemainAsli, naikkan, namaKu } from './tim.js';
 const SIMPAN = 'tarkam-karier', { min, max, round } = Math;
 export const MUSIM = 5, BATAS = 15, LEPAS = 25, ANDALAN = 75, BURSA = 4; // laga per musim; kenaikan terbesar tiap kelompok status; kepercayaan pelatih: di bawah LEPAS dicoret di akhir musim, mulai ANDALAN dapat poin latihan tambahan; pertukaran pemain tiap jeda musim
 const jepit = (v, lo, hi) => min(hi, max(lo, v)), bulat = (v, lo, hi, baku = lo) => (Number.isFinite(v) ? jepit(round(v), lo, hi) : baku);
@@ -10,7 +10,7 @@ function undi(...n) { let h = 2166136261; for (const v of n) { h = Math.imul(h ^
 // asal: kampung tempat ia mulai (menentukan rupa dan status dasarnya); k: kampung yang dibela sekarang. Nomor punggungnya tetap.
 // susunan: siapa memakai nomor apa di mana (lihat pindahkan di tim.js); bursa: pertukaran sebelum musim ini, [nomor, kampung, kampung].
 export const karierBaru = (k, num, benih = 0) => ({ k, asal: k, num, benih, naik: {}, poin: 0, percaya: 50, musim: 1, hasil: [], susunan: {}, bursa: [], riwayat: [], juara: 0, main: 0, gol: 0, jumlah: 0 });
-export const pemainKarier = (c) => ({ ...naikkan(pemainAsli(c.asal, c.num), c.naik), k: c.k });
+export const pemainKarier = (c) => ({ ...naikkan(pemainAsli(c.asal, c.num), c.naik), k: c.k, ...(namaKu() && { nama: namaKu() }) });
 const usai = (c) => c.hasil.length === MUSIM, lain = (c) => KAMPUNG.map((_, k) => k).filter((k) => k !== c.k);
 // Lawan berikutnya: kampung yang belum ditemui musim ini; urutannya bergeser tiap musim.
 export function lawanBerikut(c) { const geser = (c.musim + (usai(c) ? 1 : 0) - 1) * 2, L = lain(c); return L.map((_, i) => L[(i + geser) % L.length]).find((k) => usai(c) || !c.hasil.some(([h]) => h === k)); }

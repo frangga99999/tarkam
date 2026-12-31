@@ -67,7 +67,7 @@ function susun() { // letak tetap: acak berbiji, supaya kerumunan selalu sama
 }
 
 const GLSL = /* glsl */`
-attribute vec4 tempat, info, warna; uniform sampler2D tabel; uniform float waktu; uniform vec4 sorak[2]; // tempat: x, z, hadap, skala; warna.w: tinggi pijakan
+attribute vec4 tempat, info, warna; uniform sampler2D tabel; uniform float waktu; uniform vec4 sorak[2]; uniform vec4 hempas; uniform float pilin; // hempas: x, z, detik, kekuatan. tempat: x, z, hadap, skala; warna.w: tinggi pijakan
 varying vec2 vA, vB; flat varying vec4 vKotakA, vKotakB; flat varying float vCampur; varying vec3 vWarna;
 const float PPM = ${ATLAS.ppm}.;
 struct Gerak { float a, b, campur, naik, arah, x, jongkok; };
@@ -87,6 +87,13 @@ Gerak gerak() {
   if (w <= 0.) { g.b = 1.; g.campur = ganti; } else if (w < 1.) { g.a = ganti > .5 ? 1. : 0.; g.b = sorakan > .5 ? 3. : 2.; g.campur = w; } else { g.a = 2.; g.b = 3.; g.campur = sorakan; }
   return g;
 }
+// Warga di dekat gawang yang jebol oleh jurus: terlempar menjauh sambil berputar, lalu tergeletak sampai laga dimulai lagi.
+float dekatnya(vec2 k) { return hempas.w * smoothstep(15., 4., length(k - hempas.xy)); }
+void lempar(inout vec2 p, inout vec2 k, float s) {
+  float w = dekatnya(k), t = hempas.z - length(k - hempas.xy) * .03 - .12 * fract(s * 6.1); if (w < .03 || t < 0.) return;
+  float v = (3.2 + 4.2 * fract(s * 5.3)) * w, lama = 2. * v / 9.8, u = min(t, lama), jatuh = u / lama; vec2 a = normalize(k - hempas.xy + vec2(.01)); a = normalize(a + pilin * vec2(-a.y, a.x));
+  float putar = (fract(s * 3.3) < .5 ? -1. : 1.) * (1.5708 + (w > .55 ? 6.2832 : 0.)) * jatuh, c = cos(putar), d = sin(putar); k += a * w * (3.5 + 3. * fract(s * 9.1)) * u;
+  p = mat2(c, d, -d, c) * (p - vec2(0., .8)) + vec2(0., mix(.8, .16, jatuh) + v * u - 4.9 * u * u); }
 vec4 kotak(float pose, out float jangkar) { int i = int(pose) * 2, j = int(info.x); jangkar = texelFetch(tabel, ivec2(i + 1, j), 0).x; return texelFetch(tabel, ivec2(i, j), 0); }
 // Titik kartu dalam piksel atlas relatif ke pijakan; kartunya mencakup kedua pose yang sedang dicampur.
 vec2 titik(Gerak g) {
@@ -106,7 +113,7 @@ export function createPenonton(map, tema = ARENA[0]) { // atlas sudah disinari m
   ATLAS.pose.forEach((p, j) => p.forEach(([x, y, w, h, jangkar], i) => data.set([x, y, x + w, y + h, jangkar], (j * 8 + i * 2) * 4)));
   const tabel = new THREE.DataTexture(data, 8, n, THREE.RGBAFormat, THREE.FloatType); tabel.needsUpdate = true;
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
-  const uniforms = { map: { value: map }, tabel: { value: tabel }, waktu: { value: 0 }, sorak: { value: [0, 1].map((t) => new THREE.Vector4(0.06, 0.06, 9, t ? -HALF_X : HALF_X)) }, terang: { value: new THREE.Vector3(...tema.warga) }, matahari: { value: new THREE.Vector3(...tema.matahari) }, ...TEDUH };
+  const uniforms = { map: { value: map }, tabel: { value: tabel }, waktu: { value: 0 }, sorak: { value: [0, 1].map((t) => new THREE.Vector4(0.06, 0.06, 9, t ? -HALF_X : HALF_X)) }, terang: { value: new THREE.Vector3(...tema.warga) }, matahari: { value: new THREE.Vector3(...tema.matahari) }, hempas: { value: new THREE.Vector4(0, 0, 0, 0) }, pilin: { value: 0 }, ...TEDUH };
   const atribut = ['tempat', 'info', 'warna'].map((nama, k) => [nama, new THREE.InstancedBufferAttribute(new Float32Array(semua.flatMap((o) => o[k])), 4)]);
   const buat = (lapis, material) => {
     const g = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1, 1, lapis).translate(0.5, 0.5, 0)); atribut.forEach(([nama, a]) => g.setAttribute(nama, a));
@@ -120,7 +127,7 @@ export function createPenonton(map, tema = ARENA[0]) { // atlas sudah disinari m
         Gerak g = gerak(); vec2 p = titik(g); float s = info.y, y = p.y;
         p.y *= 1. - g.jongkok - .012 * (1. + sin(waktu * 1.9 + s * 30.)); p.y += g.naik;
         p.x += (sin(waktu * (.7 + s * .5) + s * 60.) * .022 + sin(waktu * 2.3 + s * 11.) * .006) * y * step(.01, info.w);  // berat badan berpindah kaki, telapak tetap di tempat
-        vec2 kaki = vec2(g.x, tempat.y), mata = cameraPosition.xz - kaki; float hadap = info.w < 0. ? 0. : tempat.z, beda = atan(mata.x, mata.y) - hadap;
+        vec2 kaki = vec2(g.x, tempat.y); lempar(p, kaki, s); vec2 mata = cameraPosition.xz - kaki; float hadap = info.w < 0. ? 0. : tempat.z, beda = atan(mata.x, mata.y) - hadap;
         hadap += clamp(atan(tan(beda)), -1., 1.); p.x *= g.arah;                                                         // menoleh ke kamera, juga dari belakang barisan: tidak pernah setipis kertas
         p *= step(2.3, length(mata));                                                                                     // jangan menghalangi kamera selebrasi
         // Dilihat melawan matahari, yang tampak adalah sisi teduhnya.
@@ -150,7 +157,7 @@ export function createPenonton(map, tema = ARENA[0]) { // atlas sudah disinari m
       uniform vec3 matahari; varying float vJauh;
       void main() {
         Gerak g = gerak(); vec2 p = titik(g), arah = -normalize(matahari.xz); p.x *= g.arah; float panjang = length(matahari.xz) / matahari.y; vJauh = position.y; vWarna = vec3(0.);
-        vec2 t = vec2(g.x, tempat.y) + vec2(-arah.y, arah.x) * p.x * .9 + arah * (p.y + g.naik) * panjang; gl_Position = projectionMatrix * viewMatrix * vec4(t.x, .02, t.y, 1.); if (warna.w > .1) gl_Position = vec4(2., 2., 2., 1.); // di atas tribun: bayangannya jatuh ke undakan, tidak terlihat
+        vec2 t = vec2(g.x, tempat.y) + vec2(-arah.y, arah.x) * p.x * .9 + arah * (p.y + g.naik) * panjang; gl_Position = projectionMatrix * viewMatrix * vec4(t.x, .02, t.y, 1.); if (warna.w > .1 || dekatnya(tempat.xy) > .03) gl_Position = vec4(2., 2., 2., 1.); // di atas tribun: bayangannya jatuh ke undakan, tidak terlihat
       }`,
     fragmentShader: /* glsl */`${FRAG}
       varying float vJauh;
@@ -168,9 +175,10 @@ export function createPenonton(map, tema = ARENA[0]) { // atlas sudah disinari m
       if (amount > kuat[team] + 0.12) { c.y = kuat[team]; c.z = 0; c.w = x; } // sorakan baru merambat lagi dari awal
       kuat[team] = Math.max(kuat[team], amount);
     },
+    hempas(x, z, kuat = 1, pilin = 0) { uniforms.hempas.value.set(x, z, 0, kuat); uniforms.pilin.value = pilin; }, // kuat 0: semuanya kembali berdiri di tempatnya
     hideNear(on) { kartu.instanceCount = bayangan.instanceCount = on ? jauh : semua.length; },
     update(dt, time) {
-      uniforms.waktu.value = time;
+      uniforms.waktu.value = time; uniforms.hempas.value.z += dt;
       uniforms.sorak.value.forEach((c, i) => { kuat[i] = Math.max(0.06, kuat[i] - dt * 0.22); c.x = kuat[i]; c.z += dt; });
     },
   };

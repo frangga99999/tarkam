@@ -2,7 +2,7 @@
 // Tamu hanya mengirim masukan. Keadaan yang diterimanya diputar 180 derajat dan timnya ditukar, jadi di layarnya ia selalu tim 0 yang menyerang ke kanan di babak pertama, dan seluruh tampilan tidak perlu tahu soal ini.
 // ponytail: tuan rumah dipercaya penuh; untuk laga berperingkat aturannya harus pindah ke server.
 import { FORMASI, SERANG, TAHAN, arahkan, gantiPemain, geserPemain, tukarTempat, pakaiFormasi, pasang } from './game.js';
-import { KAMPUNG } from './tim.js';
+import { KAMPUNG, namaKu, rapikanNama } from './tim.js';
 import { arenaSah } from './arena.js';
 
 const ORANG = ['x', 'z', 'dx', 'dz', 'vx', 'vz', 'sprint', 'energy', 'stamina', 'sakit', 'darah', 'luka', 'nyawa', 'pingsan', 'hold', 'move', 'moveT', 'moveEnd', 'action', 'actionId', 'actionTime', 'jurus', 'injak', 'gocek', 'sisa', 'belok', 'siaga', 'kena', 'wait', 'num', 'masuk'];
@@ -114,7 +114,7 @@ export function createVersus(g, { tuan, saluran }) {
 }
 
 // ---- Lobi: ID, undangan, jawaban ----
-const HURUF = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', AWAL = 'tarkam-bola-', SIMPAN = 'tarkam-id', VERSI = 3; // tanpa I, L, O, 0, 1: mudah tertukar saat dibacakan
+const HURUF = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', AWAL = 'tarkam-bola-', SIMPAN = 'tarkam-id', VERSI = 4; // tanpa I, L, O, 0, 1: mudah tertukar saat dibacakan
 export const rapikanId = (s) => String(s).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6), sahId = (s) => typeof s === 'string' && s.length === 6 && [...s].every((c) => HURUF.includes(c));
 const idBaru = () => Array.from(crypto.getRandomValues(new Uint32Array(6)), (v) => HURUF[v % HURUF.length]).join('');
 function idTersimpan() { let id; try { id = localStorage.getItem(SIMPAN); } catch { /* penyimpanan dimatikan: ID berlaku untuk kunjungan ini saja */ } if (!sahId(id)) { id = idBaru(); try { localStorage.setItem(SIMPAN, id); } catch { /* sama */ } } return id; }
@@ -125,7 +125,7 @@ function bungkus(conn) {
   return { kirim(m) { if (conn.open) conn.send(m); }, tutup() { conn.close(); akhiri(); }, dengar(f, putus) { terima = f; tamat = putus; antre.splice(0).forEach(f); if (selesai) putus?.(); } };
 }
 
-// saatStatus(): ID atau sambungan berubah. saatUndangan({ id, k, babak, arena }, sinyalBatal) -> janji berisi nomor kampung penerima, atau null kalau menolak. saatMain(laga): undangan orang lain Anda terima.
+// saatStatus(): ID atau sambungan berubah. saatUndangan({ id, nama, k, babak, arena }, sinyalBatal) -> janji berisi nomor kampung penerima, atau null kalau menolak. saatMain(laga): undangan orang lain Anda terima.
 export function createLobi({ saatStatus, saatUndangan, saatMain, babakSah }) {
   const lobi = { id: idTersimpan(), siap: false, sibuk: false, undang, batal: () => {} }; let peer = null, coba = 0, ditanya = false;
   async function buka() {
@@ -141,9 +141,9 @@ export function createLobi({ saatStatus, saatUndangan, saatMain, babakSah }) {
     s.dengar(async (m) => {
       if (m.t !== 'undang') return; const tolak = (t) => { s.kirim({ t }); setTimeout(() => s.tutup(), 1000); };
       if (m.v !== VERSI) return tolak('beda'); if (lobi.sibuk || ditanya) return tolak('sibuk'); if (!sahId(id) || !KAMPUNG[m.k] || !babakSah(m.babak)) return s.tutup();
-      ditanya = true; const k = await saatUndangan({ id, k: m.k, babak: m.babak, arena: arenaSah(m.a) }, batal.signal); ditanya = false;
+      ditanya = true; const k = await saatUndangan({ id, nama: rapikanNama(m.nama).trim(), k: m.k, babak: m.babak, arena: arenaSah(m.a) }, batal.signal); ditanya = false;
       if (batal.signal.aborted) return; if (k === null || k === m.k || !KAMPUNG[k]) return tolak('tolak');
-      lobi.batal(); lobi.sibuk = true; s.kirim({ t: 'terima', k }); saatMain({ tim: [k, m.k], babak: m.babak, arena: arenaSah(m.a), versus: { tuan: false, saluran: s, lawan: id } });
+      lobi.batal(); lobi.sibuk = true; s.kirim({ t: 'terima', k, nama: namaKu() }); saatMain({ tim: [k, m.k], babak: m.babak, arena: arenaSah(m.a), versus: { tuan: false, saluran: s, lawan: id, nama: [namaKu(), rapikanNama(m.nama).trim()] } });
     }, () => batal.abort());
   }
   // Hasil: { laga } kalau diterima, atau { sebab }: tolak, sibuk, beda, tiada, gagal, batal.
@@ -152,9 +152,9 @@ export function createLobi({ saatStatus, saatUndangan, saatMain, babakSah }) {
       if (!peer || !lobi.siap) return ok({ sebab: 'gagal' }); const conn = peer.connect(AWAL + id, { reliable: true, serialization: 'json' }), s = bungkus(conn); let jawab = false;
       const beres = (h) => { if (jawab) return; jawab = true; clearTimeout(sambung); clearTimeout(lama); peer.off('error', galat); lobi.batal = () => {}; if (h.sebab) s.tutup(); ok(h); };
       const galat = (e) => beres({ sebab: e.type === 'peer-unavailable' ? 'tiada' : 'gagal' }), sambung = setTimeout(() => { if (!conn.open) beres({ sebab: 'gagal' }); }, 20000), lama = setTimeout(() => beres({ sebab: 'lama' }), 90000);
-      peer.on('error', galat); lobi.batal = () => beres({ sebab: 'batal' }); conn.on('open', () => s.kirim({ t: 'undang', v: VERSI, k, babak, a: arena }));
+      peer.on('error', galat); lobi.batal = () => beres({ sebab: 'batal' }); conn.on('open', () => s.kirim({ t: 'undang', v: VERSI, k, babak, a: arena, nama: namaKu() }));
       s.dengar((m) => {
-        if (jawab) return; if (m.t === 'terima' && KAMPUNG[m.k] && m.k !== k) { lobi.sibuk = true; beres({ laga: { tim: [k, m.k], babak, arena, versus: { tuan: true, saluran: s, lawan: id } } }); } else beres({ sebab: ['tolak', 'sibuk', 'beda'].includes(m.t) ? m.t : 'gagal' });
+        if (jawab) return; if (m.t === 'terima' && KAMPUNG[m.k] && m.k !== k) { lobi.sibuk = true; beres({ laga: { tim: [k, m.k], babak, arena, versus: { tuan: true, saluran: s, lawan: id, nama: [namaKu(), rapikanNama(m.nama).trim()] } } }); } else beres({ sebab: ['tolak', 'sibuk', 'beda'].includes(m.t) ? m.t : 'gagal' });
       }, () => beres({ sebab: 'gagal' }));
     });
   }

@@ -1,4 +1,5 @@
 // Menu jeda (Esc): ringkasan laga, taktik, kamera, kendali, dan suara dalam bagian terpisah, ditambah mengulang dan keluar. Memakai <dialog> bawaan browser; permainan berhenti selama terbuka, kecuali versus.
+import { angin } from './bola.js';
 import { KAMPUNG } from './tim.js';
 import { SULIT } from './game.js';
 import { ARENA, arenaSah } from './arena.js';
@@ -32,9 +33,9 @@ export function createMenu(game, squad, suara, tutup, kabari = () => {}, sentuh 
 
   const HALAMAN = {
     jeda() {
-      const [a, b] = game.tim, usai = !!aksi.usai?.(), versus = !!pilihan.versus, kartu = buat('div', { className: 'papan-laga' }), menit = Math.floor((game.half - 1) * 45 + Math.min(45, game.clock / pilihan.babak * 45));
+      const [a, b] = game.tim, usai = !!aksi.usai?.(), versus = !!pilihan.versus, kartu = buat('div', { className: 'papan-laga' }), embus = Math.hypot(angin.x, angin.z), menit = Math.floor((game.half - 1) * 45 + Math.min(45, game.clock / pilihan.babak * 45));
       kartu.style.cssText = `--w:${KAMPUNG[a].warna[0]};--l:${KAMPUNG[b].warna[0]};--foto:url(${import.meta.env.BASE_URL}models/arena${arena}.jpg)`;
-      kartu.innerHTML = `<div>${lambang(a, { hidup: true })}<b>${KAMPUNG[a].desa}</b></div><strong>${game.score[0]}<i>-</i>${game.score[1]}</strong><div>${lambang(b, { hidup: true })}<b>${KAMPUNG[b].desa}</b></div><p>${usai ? 'Laga selesai' : `Babak ${game.half}, menit ${menit}`} · ${ARENA[arena].nama} · ${versus ? 'Versus' : SULIT[pilihan.sulit]?.nama ?? ''}</p>`;
+      kartu.innerHTML = `<div>${lambang(a, { hidup: true })}<b>${KAMPUNG[a].desa}</b></div><strong>${game.score[0]}<i>-</i>${game.score[1]}</strong><div>${lambang(b, { hidup: true })}<b>${KAMPUNG[b].desa}</b></div><p>${usai ? 'Laga selesai' : `Babak ${game.half}, menit ${menit}`} · ${ARENA[arena].nama} · ${versus ? 'Versus' : SULIT[pilihan.sulit]?.nama ?? ''}${embus > 0.6 ? ` · Angin ${embus.toFixed(1).replace('.', ',')} m/s ke ${Math.abs(angin.x) > Math.abs(angin.z) ? (angin.x > 0 ? 'kanan' : 'kiri') : angin.z > 0 ? 'bawah' : 'atas'}` : ''}</p>`;
       const butir = (n, ket, f, kelas = '') => { const t = buat('button', { type: 'button', className: `butir ${kelas}` }, buat('b', { textContent: n }), buat('span', { textContent: ket })); t.addEventListener('click', f); return t; };
       const tanya = (k, teks, ya, f) => { const y = buat('button', { type: 'button', className: 'tbl bahaya', textContent: ya }), t = buat('button', { type: 'button', className: 'tbl gelap', textContent: 'Batal' }); y.addEventListener('click', f); t.addEventListener('click', () => { yakin = ''; tampilkan('jeda'); }); return buat('div', { className: 'yakin', role: 'alertdialog', ariaLabel: teks }, buat('p', { textContent: teks }), t, y); };
       const minta = (k, langsung) => () => { suara?.klik?.(); if (usai) return langsung(); yakin = k; tampilkan('jeda'); isi.querySelector('.yakin .gelap').focus(); }, daftar = buat('div', { className: 'daftar' }, butir('Lanjut main', 'Kembali ke lapangan', () => menu.close(), 'utama'), butir('Taktik dan pergantian', 'Seret pemain, ubah formasi dan gaya', () => tampilkan('taktik')), butir('Kamera', 'Jarak, sudut, dan grafis', () => tampilkan('kamera')), butir('Kendali', 'Papan ketik, mouse, dan sentuhan', () => tampilkan('kendali')), butir('Suara', 'Penonton, lapangan, komentator', () => tampilkan('suara')), ...(RINGAN ? [] : [butir('Studio pemain', 'Lihat rangka, kulit, wajah, dan cahaya dari dekat', () => tampilkan('studio'))]));

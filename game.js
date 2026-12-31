@@ -1,7 +1,7 @@
 import { BALL_R, GRAVITY, ROLL, fly, solve, roll } from './bola.js';
 import { SILANG, SUNDUL, bisaSalto, bisaTerbang, lintasSilang, lintasSundul, pilihSundul } from './udara.js';
 import { GAYA, KONTAK, pilihKontak, tenagaOtomatis, sudut, tendang, hantam } from './tembak.js';
-import { KEDUA, PAMUNGKAS, isiKi, mulaiPamungkas, ancang, terbang, badaiJalan } from './pamungkas.js';
+import { KEDUA, PAMUNGKAS, isiKi, mulaiPamungkas, ancang, duelJalan, hempasGol, terbang, badaiJalan } from './pamungkas.js';
 import { RICUH, kartuKuning, ricuhJalan } from './ricuh.js';
 import { KAMPUNG, KUNCI, DRIBEL, naikkan, pemain } from './tim.js';
 
@@ -55,7 +55,7 @@ export const TUNE = {
   poke: 0.7, charge: 0.55,         // bertahan: peluang sodokan kaki merebut bola, dan peluang adu bahu membuat pembawa bola kehilangan imbang
   half: 240,                       // detik nyata per babak
   aiDodge: 0.45,                   // peluang pemain komputer melompati tekel
-  aiTackle: 0.35, mateTackle: 0.4, aiPunch: 0.12, aiRevenge: 3, aiSlam: 0.25, aiPamungkas: 0.25, // peluang per detik saat menempel; lebih galak sesudah dipukul; aiSlam: bagian serangan jarak dekat yang berupa bantingan
+  aiTackle: 0.35, mateTackle: 0.4, aiPunch: 0.12, aiRevenge: 3, aiSlam: 0.25, aiPamungkas: 0.25, jituJurus: 0.42, jituKiper: 0.3, // peluang per detik saat menempel; lebih galak sesudah dipukul; aiSlam: bagian serangan jarak dekat yang berupa bantingan
   aiBite: 0.5,                     // penekan menjaga jarak, lalu menyambar bola sesering ini (per detik)
   read: 1, readLob: 1.6, readYou: 0.4,          // detik sampai tim lawan membaca arah operan mendatar dan umpan lambung
   aiThink: 0.45,                   // jeda antara keputusan pembawa bola komputer
@@ -72,8 +72,8 @@ export const TUNE = {
 const { hypot, abs, sign, min, max, exp, cos, sin, atan2, PI } = Math;
 // Tingkat kesulitan: seberapa kencang lawan berlari, sejitu apa tembakannya, dan segalak apa ia menjaga dan menyambar bola.
 export const SULIT = {
-  mudah: { nama: 'Mudah', foeSpeed: 0.89, aiScatter: 0.21, aiBite: 0.3, aiMark: 0.35, steal: 0.7 }, sedang: { nama: 'Sedang' },
-  sulit: { nama: 'Sulit', foeSpeed: 0.99, aiScatter: 0.1, aiBite: 0.9, aiMark: 0.68, steal: 1.5 }, ganas: { nama: 'Ganas', foeSpeed: 1.04, aiScatter: 0.065, aiBite: 1.5, aiMark: 0.85, steal: 2.2 },
+  mudah: { nama: 'Mudah', foeSpeed: 0.89, aiScatter: 0.21, aiBite: 0.3, aiMark: 0.35, steal: 0.7, jituJurus: 0.28, jituKiper: 0.18 }, sedang: { nama: 'Sedang' },
+  sulit: { nama: 'Sulit', foeSpeed: 0.99, aiScatter: 0.1, aiBite: 0.9, aiMark: 0.68, steal: 1.5, jituJurus: 0.55, jituKiper: 0.42 }, ganas: { nama: 'Ganas', foeSpeed: 1.04, aiScatter: 0.065, aiBite: 1.5, aiMark: 0.85, steal: 2.2, jituJurus: 0.7, jituKiper: 0.55 },
 };
 export const pasangSulit = (nama) => { const { nama: _, ...ubah } = SULIT[nama] || SULIT.sedang; Object.assign(TUNE, ubah); };
 const GOAL_PAUSE = 4.6, WALK = 1.5, JOG = 3.2, OUT_X = HALF_X + 4, OUT_Z = HALF_Z + 3.4; // OUT: pagar bambu
@@ -165,7 +165,7 @@ export function createGame(first = 0, { tim = [0, 1], legenda = 0, naik = null, 
   sisi = 1;
   const desa = tim.map((k) => KAMPUNG[k]);
   const g = {
-    tim, jurus: desa.map((d) => d.jurus), jurus2: desa.map((d) => d.jurus2), kunci: false, bebas: false, simpan: 1, voli: null, kejut: 0, panggil: null, panggilT: 3, minta: 0, nilai: 6, // kejut: detik tambahan sebelum kiper membaca voli buatan sendiri; bebas: laga tanpa henti; simpan: isi tenaga ekstra 0..1; voli: yang mengangkat bola untuk dirinya sendiri; panggil: teman yang sedang meminta bola
+    tim, jurus: desa.map((d) => d.jurus), jurus2: desa.map((d) => d.jurus2), jurusKiper: desa.map((d) => d.kiper), kunci: false, bebas: false, simpan: 1, voli: null, kejut: 0, panggil: null, panggilT: 3, minta: 0, nilai: 6, // kejut: detik tambahan sebelum kiper membaca voli buatan sendiri; bebas: laga tanpa henti; simpan: isi tenaga ekstra 0..1; voli: yang mengangkat bola untuk dirinya sendiri; panggil: teman yang sedang meminta bola
    
     kendali: [kendali(0), versus ? kendali(1) : null], versus, sisi: 1, score: [0, 0], owner: null, goal: null, restart: null,
     clock: 0, half: 1, pause: null, foul: null, flags: [], wall: [], // jam, babak, jeda babak, pelanggaran yang menunggu ditiup, yang berdiri offside saat bola ditendang, pagar betis
@@ -213,7 +213,7 @@ export function launch(g, p, vx, vy, vz, curl = 0, spin = 0) {
   g.touch = p; g.since = 0;
   g.tick = 0; // semua orang membaca bola yang baru ini pada langkah berikutnya
   Object.assign(p, { cooldown: 0.45, hold: false, shot: null, trap: 0, sisa: null });
-  Object.assign(g.ball, { vx, vy, vz, curl, spin, goyang: 0 });
+  Object.assign(g.ball, { vx, vy, vz, curl, spin, goyang: 0, slip: 0 });
 }
 
 export function gain(g, p) {
@@ -1761,21 +1761,24 @@ function dinding(b, hidup) {
 }
 
 function score(g, team) {
-  g.pamungkas = g.badai = null;
+  const P = g.pamungkas, jurus = P?.lepas && P.team === team ? P.jenis : ''; g.pamungkas = g.badai = null;
   const { players, ball } = g, hit = g.shotBy?.team === team ? g.shotBy : g.touch?.team === team ? g.touch : null;
   const by = hit || players.filter((p) => p.team === team && !p.keeper).sort((a, b) => apart(a, ball) - apart(b, ball))[0]; // gol bunuh diri: penyerang terdekat
   g.score[team]++;
   g.owner = g.pass = null;
   g.foul = null; g.flags = [];
-  g.goal = { team, by: players.indexOf(by), t: 0 };
-  g.events.push({ type: 'goal', by });
+  g.goal = { team, by: players.indexOf(by), t: 0, jurus };
+  g.events.push({ type: 'goal', by, jurus }); if (jurus) hempasGol(g, jurus, by);
   // Teman terdekat berlari memeluk pencetak gol, yang jauh bersorak di tempat, yang kebobolan menunduk.
   const near = players.filter((p) => p.team === team && p !== by && !p.keeper).sort((a, b) => apart(a, by) - apart(b, by)).slice(0, 5);
   for (const p of players) Object.assign(p, { mood: p.team !== team ? 'dejected' : near.includes(p) ? 'peluk' : 'celebrate', shot: null, queue: null, hold: false, hug: near.indexOf(p) });
 }
 
+// Gaya selebrasi pencetak gol: diundi, tidak pernah sama dua kali berturut-turut. Gol dari jurus: kamera memperlihatkan gawangnya dulu, jadi selebrasinya menunggu.
+export const SELEBRASI = ['celebrate', 'luncur', 'jungkir'], mulaiSelebrasi = (goal) => (goal.jurus ? 2.4 : 0.75);
 function celebrate(g, dt, random) {
   const { goal, players } = g, by = players[goal.by], s = attackDir(goal.team);
+  if (!goal.gaya) { const sisa = SELEBRASI.filter((n) => n !== g.selebrasi); goal.gaya = g.selebrasi = sisa[Math.floor(random() * sisa.length)]; }
   goal.t += dt;
   moveBall(g, dt);
   for (const p of players) {
@@ -1788,13 +1791,19 @@ function celebrate(g, dt, random) {
       if (d > 0.6 && goal.t < 3.6) { run(p, x, z, min(TUNE.sprint * 0.85, d * 2 + 0.6), dt); continue; }
       p.mood = 'celebrate';
     }
-    if (p.mood && (p.team !== goal.team || goal.t > (p === by ? 0 : 0.15 + 0.05 * p.num))) { act(p, p.mood); p.mood = ''; }
+    if (p === by) {
+      const lama = goal.t - mulaiSelebrasi(goal), lapang = abs(p.x) < HALF_X - 5 && abs(p.z) < HALF_Z - 5;
+      if (lama < 0) { if (lapang) run(p, s * 0.8, 0.6, TUNE.sprint * 0.8, dt); else shuffle(p, 0, 0, 0, s * 0.8, 0.6, dt); continue; } // berlari ke arah kamera dulu
+      if (p.mood) { act(p, goal.gaya); p.mood = ''; } else if (lama > 3.05 && p.action !== 'celebrate') act(p, 'celebrate'); // gayanya sekali saja, lalu bersorak
+      if (goal.gaya === 'luncur' && lama < 1.6) { const laju = 5.2 * clamp((1.6 - lama) / 1.2, 0, 1); shuffle(p, s * 0.8, 0.6, lapang ? laju : 0, s * 0.8, 0.6, dt); continue; } // meluncur di atas lutut, makin pelan
+    }
+    if (p.mood && (p.team !== goal.team || goal.t > 0.15 + 0.05 * p.num)) { act(p, p.mood); p.mood = ''; }
     // Pencetak gol menghadap kamera selebrasi, teman-temannya menghadap dia.
     if (p.team !== goal.team) run(p, 0, 0, 0, dt); else if (p === by) shuffle(p, 0, 0, 0, s * 0.8, 0.6, dt); else shuffle(p, 0, 0, 0, by.x - p.x, by.z - p.z, dt);
   }
   for (let i = 0; i < players.length; i++) for (let j = i + 1; j < players.length; j++) separate(players[i], players[j], dt);
   wasitJalan(g, dt);
-  if (goal.t > GOAL_PAUSE) kickoff(g, 1 - goal.team);
+  if (goal.t > GOAL_PAUSE + mulaiSelebrasi(goal)) kickoff(g, 1 - goal.team);
 }
 
 // ---- bola mati ----
@@ -1930,7 +1939,7 @@ export function step(g, input, dt, random = Math.random, inputB = DIAM) {
   if (g.goal) return celebrate(g, dt, random);
   if (g.pause) return rest(g, dt, random);
   if (g.ricuh) return ricuhJalan(g, input, dt, random);
-  if (ancang(g, dt, random, inputs[g.pamungkas?.team])) return;
+  if (ancang(g, dt, random, inputs[g.pamungkas?.team], inputs[1 - g.pamungkas?.team]) || duelJalan(g, dt, random)) return;
   const awal = g.events.length;
   g.clock += dt;
   const end = TUNE.half * g.half; // babak berakhir saat bola tidak sedang mengancam gawang, paling lama 12 detik tambahan

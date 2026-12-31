@@ -17,7 +17,7 @@ export const KONTAK = {
   kura: { laju: 1, sebar: 1, klip: 'kick', siap: 0.14 },                                    // punggung kaki
   sisi: { laju: 0.9, sebar: 0.66, lengkung: -0.1, klip: 'sontek', siap: 0.15 },             // sisi dalam: pelan, paling teliti
   titik: { laju: 1.02, sebar: 0.9, klip: 'sontek', siap: 0.15 },                             // penalti: sisi dalam dengan ancang-ancang penuh
-  tukik: { laju: 1.03, sebar: 1, putar: -0.11, klip: 'tukik', siap: 0.17 },                 // digesek ke atas: melewati kiper lalu jatuh di bawah mistar
+  tukik: { laju: 1.03, sebar: 1, putar: -0.13, klip: 'tukik', siap: 0.17 },                 // digesek ke atas: melewati kiper lalu jatuh di bawah mistar
   goyang: { laju: 1, sebar: 0.95, goyang: 12, klip: 'punggung', siap: 0.17 },               // dihantam tepat di tengah: arahnya berubah-ubah di udara
   naik: { laju: 1.06, sebar: 1.05, putar: 0.07, klip: 'drive', siap: 0.17 },                // mulai rendah dan terus menanjak
   luar: { laju: 0.92, sebar: 0.9, lengkung: 0.32, klip: 'trivela', siap: 0.16 },            // sisi luar: tanpa perlu berganti kaki

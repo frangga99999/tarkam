@@ -107,6 +107,14 @@ def luput(r): t = t_(.4); return norm(np.sin(T * np.cumsum(210 * np.exp(-t / .3)
 def pelangi(r): t = t_(.8); u = t / .8; d = r.standard_normal(len(t)); y = sum(saring(d, 300 * 1.5 ** i, 700 * 1.5 ** i) * np.exp(-((u - .18 - .13 * i) / .12) ** 2) for i in range(4)); return norm(y + .9 * np.pad(tendang(r, 170, .12, .16, .06), (n(.06), len(t)))[:len(t)], .65)  # sentilan tumit, lalu desir yang naik melewati kepala
 def toa(r): t = t_(.22); return norm(saring(r.standard_normal(len(t)), 900, 3000) * (np.exp(-t / .012) + .5 * np.exp(-((t - .1) / .02) ** 2)) + .12 * np.sin(T * 1180 * t) * np.exp(-((t - .12) / .05) ** 2), .5)
 
+def listrik(r):  # letupan busur api: dengung 100 Hz yang pecah-pecah, ditambah letikan tajam
+    t = t_(1.5); gerbang = np.interp(t, np.linspace(0, 1.5, 60), r.random(60) ** 2); y = np.tanh(6 * np.sin(T * 100 * t + 3 * np.sin(T * 50 * t))) * gerbang * .6 + saring(r.standard_normal(len(t)), 1800, 8000) * gerbang ** 1.5 * .5
+    for at in r.uniform(0, 1.2, 16): tambah_ = env(saring(r.standard_normal(n(.09)), 1500, 9000), .0004, .012); i = n(at); y[i:i + len(tambah_)] += tambah_[:len(y) - i] * r.uniform(.4, 1)
+    return norm(gema(y * np.exp(-t / .7) * np.minimum(1, t / .002), r, .4, .16), .85)
+def beradu(r):  # adu tenaga: gemuruh rendah yang nadanya merayap naik, berdenyut makin cepat selama 2,5 detik
+    t = t_(2.7); u = t / 2.7; ph = np.cumsum(46 * 2 ** (u * 1.4)) / SR; denyut = .6 + .4 * np.sin(T * np.cumsum(3 + 11 * u) / SR); d = r.standard_normal((len(t), 2)); y = saring(d, 60, 420) * .5 + saring(d, 900, 3800) * (.12 + .3 * u[:, None])
+    return norm(np.tanh(y * 1.3 + (np.sin(T * ph) + .6 * np.sin(T * ph * 1.503) + .3 * np.sin(T * ph * 2.01))[:, None] * .7) * (denyut * np.minimum(1, t / .05) * np.minimum(1, (2.7 - t) / .08))[:, None], .85)
+
 def petok(r):  # "petok-petok": suku kata pendek yang pecah
     X = np.zeros(n(.75)); at = 0
     for d, f in ((.07, 520), (.07, 560), (.24, 760)): t = t_(d); q = f * (1 + .35 * np.sin(np.pi * t / d)); y = suara(q, [(0, 'o'), (.4, 'e'), (1, 'o')], r, .9, .5) * np.sin(np.pi * np.minimum(1, t / d)) ** .6; tambah(X, y, n(at)); at += d + .06
@@ -136,7 +144,7 @@ DAFTAR = dict(gumam=gumam, yel=yel, angin=angin, gol=sorak_gol, sorak=sorak, kel
     peluit=lambda r: peluit(r, .38), peluitPanjang=lambda r: peluit(r, .95), oper1=lambda r: tendang(r, 128, .22, .35, .1), oper2=lambda r: tendang(r, 142, .2, .3, .12), tembak1=lambda r: tendang(r, 104, .34, .75, .22), tembak2=lambda r: tendang(r, 96, .36, .85, .2),
     sentuh1=lambda r: tendang(r, 165, .12, .16, .06), sentuh2=lambda r: tendang(r, 180, .11, .12, .08), pantul=lambda r: tendang(r, 118, .2, .1, .2), pukul1=lambda r: pukul(r, 0), pukul2=lambda r: pukul(r, .5), pukul3=lambda r: pukul(r, 1), jatuh=jatuh, gesek=gesek, jaring=jaring, bambu=bambu, sarung=sarung,
     tapak1=tapak, tapak2=tapak, tapak3=tapak, aduh1=lambda r: aduh(r, 190, [(0, 'a'), (1, 'u')]), aduh2=lambda r: aduh(r, 165, [(0, 'u'), (1, 'o')]), aduh3=lambda r: aduh(r, 215, [(0, 'a'), (1, 'a')]), hiya=lambda r: aduh(r, 285, [(0, 'i'), (.45, 'a'), (1, 'a')]),
-    ledak=ledak, api=api, laser=laser, tenaga=tenaga, desir=desir, klik=lambda r: klik(r, 1350), pilih=pilih, toa=toa, sepak1=lambda r: sepak(r, 62), sepak2=lambda r: sepak(r, 74), tampar=tampar, jitu=jitu, luput=luput, pelangi=pelangi, petok=petok, kokok=kokok, embik=embik, dangdut=dangdut)
+    ledak=ledak, api=api, laser=laser, tenaga=tenaga, desir=desir, klik=lambda r: klik(r, 1350), pilih=pilih, toa=toa, sepak1=lambda r: sepak(r, 62), sepak2=lambda r: sepak(r, 74), tampar=tampar, jitu=jitu, luput=luput, pelangi=pelangi, petok=petok, kokok=kokok, embik=embik, dangdut=dangdut, listrik=listrik, beradu=beradu)
 TEPI = .12  # potongan melingkar ditambah sedikit di kedua ujung, supaya titik ulangnya jauh dari batas berkas mp3
 def buat(a):
     i, nama = a; x = DAFTAR[nama](np.random.default_rng(1000 + i)); ulang = None

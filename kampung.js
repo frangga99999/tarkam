@@ -1,7 +1,7 @@
 // Kampung di sekitar lapangan: gawang bambu, spanduk, tenda panitia, warung, rumah, pohon, langit sore, dan angin.
 import * as THREE from 'three';
 import { RINGAN } from './ringan.js';
-import { HALF_X, HALF_Z, GOAL_HALF } from './game.js';
+import { HALF_X, HALF_Z, GOAL_HALF, GOAL_H } from './game.js';
 import { maps, kenaBayang, DIAM, JALAN } from './pitch.js';
 import { ARENA } from './arena.js';
 import { bentukPesisir, lampuGantung, laut, PANTAI } from './pesisir.js';
@@ -88,6 +88,20 @@ const PAPAN_LAUT = [0x3fa9b8, 0xf4efe0, 0xef7d57, 0x6fc3b0, 0xf6c65b, 0x4f86c6, 
 const TEMBOK = [0x7fc4b4, 0xe9d9a8, 0xeda9a0, 0xc9d8a8, 0xb9cfe8, 0xf0c98a, 0xf2efe2, 0xd9c4b0, 0xc8b8dc, 0xa8d4d8], GENTENG = [0xffffff, 0xe8dcd0, 0xd8c8b8, 0xc8b8a8];
 export const TRIBUN = [[-30, -41.4, 0], [-19, -41.4, 0], [19, -41.4, 0], [30, -41.4, 0], ...[-14, 14].flatMap((z) => [[-61, z, Math.PI / 2], [61, z, -Math.PI / 2]])], POHON_PANJAT = [[-43.6, -44.6], [44.2, -44.8], [-63.6, -26]]; // penonton.js menaruh orang di sini
 const WARUNG = [[-57, -48.6, 0.05, 4], [-47.6, -48.4, -0.03, 13], [40, -48.5, 0.04, 11], [50, -48.8, -0.05, 8], [13, -48.6, 0, 19], [-69.5, -34, 1.5, 17], [70, -30, -1.52, 22], [-22, 47.5, 3.1, 13], [20, 47.8, 3.2, 8]]; // angka terakhir: nomor spanduk namanya
+
+// Gawang bambu yang tercabut: [laju menjauh, laju naik, putaran menurut sumbu x, y, z (rad/s)].
+const LONTAR = { topan: [2.6, 9.5, 1.4, 5.2, -1.6], api: [5.2, 3.6, 0.2, 0.5, -2.5], seribu: [1.6, 4.2, 1.7, 1.1, -0.9], laser: [10, 2.2, 0, 0.15, -1.3], atom: [8, 11, 1.2, 1.5, -4.2], tapi: [4.6, 5, -0.4, 0.8, -3], hapi: [3.8, 2.6, 0.6, -0.6, -2.3], dewa: [6, 12.5, -1.6, 2.2, -5], listrik: [2.4, 5.4, 2.4, -0.7, -1.2] };
+const SUDUT = [0, 2].flatMap((x) => [0, GOAL_H + 0.1].flatMap((y) => [-GOAL_HALF, GOAL_HALF].map((z) => [x, y, z]))), PUTARAN = new THREE.Euler(0, 0, 0, 'YXZ'), PJ = new THREE.Vector3();
+function terlempar(n, dt) {
+  const L = n.lempar; L.t += dt;
+  if (L.t < L.setrum) { n.g.rotation.x = 0.03 * Math.sin(L.t * 97); n.g.rotation.z = 0.025 * Math.sin(L.t * 131); return; } // berkedut dialiri listrik dulu
+  L.vy -= 9.8 * dt; L.x += L.vx * dt; L.y += L.vy * dt; L.z += L.vz * dt; L.ax += L.wx * dt; L.ay += L.wy * dt; L.az += L.wz * dt;
+  PUTARAN.set(L.ax, L.ay, L.az); let rendah = Infinity; for (const c of SUDUT) rendah = Math.min(rendah, PJ.set(...c).applyEuler(PUTARAN).y);
+  if (L.y + rendah < 0) { // menyentuh tanah: memantul sedikit, terseret, lalu rebah di sisi terdekat
+    L.y = -rendah; if (L.vy < 0) L.vy *= -0.22; const g = Math.exp(-5 * dt), datar = (a) => Math.round(a / (Math.PI / 2)) * Math.PI / 2; L.vx *= g; L.vz *= g; L.wy *= g; for (const k of ['x', 'z']) { L['w' + k] = L['w' + k] * Math.exp(-3 * dt) + (datar(L['a' + k]) - L['a' + k]) * 14 * dt; }
+  }
+  n.g.position.set(n.side * (HALF_X + L.x), L.y, n.side * L.z); n.g.rotation.set(L.ax, (n.side > 0 ? 0 : Math.PI) + L.ay, L.az);
+}
 
 export function createKampung(gltf, scene, anisotropy, renderer, tema = ARENA[0]) {
   ARAH.set(...tema.matahari).normalize(); KABUT.set(tema.kabut); pasangKabut(); const pantai = tema.laut, kosong = (l) => (pantai ? l.filter(([, z]) => z > PANTAI + 1) : l); // di pesisir, sebelah sana pasir hanya ada laut
@@ -229,7 +243,7 @@ export function createKampung(gltf, scene, anisotropy, renderer, tema = ARENA[0]
   const nets = [-1, 1].map((side) => {
     const net = new THREE.Mesh(bentuk.Net.clone(), benang), g = new THREE.Group(); g.position.x = side * HALF_X; g.rotation.y = side > 0 ? 0 : Math.PI; root.add(g);
     pasang(new THREE.Mesh(bentuk.Goal, kayu), g); net.receiveShadow = true; g.add(net);
-    return { mesh: net, side, rest: net.geometry.attributes.position.array.slice(), t: 9, y: 0, z: 0, power: 0 };
+    g.rotation.order = 'YXZ'; return { g, lempar: null, mesh: net, side, rest: net.geometry.attributes.position.array.slice(), t: 9, y: 0, z: 0, power: 0 };
   });
 
   const kanan = new THREE.Vector3(ARAH.z, 0, -ARAH.x).normalize(), atas = new THREE.Vector3().crossVectors(ARAH, kanan), titik = new THREE.Vector3();
@@ -249,8 +263,13 @@ export function createKampung(gltf, scene, anisotropy, renderer, tema = ARENA[0]
       sun.shadow.bias = -tu * 0.006; sun.shadow.normalBias = tu; sun.shadow.radius = siaran ? 1.2 : 2;
     },
     hitNet(ball) { const n = nets[ball.x > 0 ? 1 : 0]; Object.assign(n, { t: 0, y: ball.y, z: ball.z * n.side, power: Math.min(Math.abs(ball.vx) / 20, 1.2) }); },
+    // Gol dari jurus mencabut gawangnya; caranya menurut jenis jurus. pulihkan() memasangnya kembali.
+    hempasGawang(sisi, jenis) {
+      const n = nets[sisi > 0 ? 1 : 0], [vx, vy, wx, wy, wz] = LONTAR[jenis] || LONTAR.api; n.lempar = { x: 0, y: 0, z: 0, ax: 0, ay: 0, az: 0, vx, vy, vz: jenis === 'topan' ? 2.5 : 0.6, wx, wy, wz, t: 0, setrum: jenis === 'listrik' ? 0.9 : 0 };
+    },
+    pulihkan() { for (const n of nets) if (n.lempar) { n.lempar = null; n.g.position.set(n.side * HALF_X, 0, 0); n.g.rotation.set(0, n.side > 0 ? 0 : Math.PI, 0); } },
     update(dt, time) {
-      waktu.value = time;
+      waktu.value = time; for (const n of nets) if (n.lempar) terlempar(n, dt);
       for (const n of nets) {
         if (n.t > 3) continue;
         n.t += dt;
