@@ -3,18 +3,18 @@ import { angin } from './bola.js';
 import { KAMPUNG } from './tim.js';
 import { SULIT } from './game.js';
 import { ARENA, arenaSah } from './arena.js';
-import { KAMERA, URUTAN } from './kamera.js';
+import { KAMERA, URUTAN, URUTAN_KIPER } from './kamera.js';
 import { RINGAN, simpanRingan } from './ringan.js';
 import { lambang3d as lambang } from './lambang3d.js';
 import { createPapan } from './papan.js';
 import { PEKA } from './tetikus.js';
 
-const $ = (s) => document.querySelector(s), SIMPAN = 'tarkam-kamera', LEGENDA = 'tarkam-kamera-legenda', BIDIK = 'tarkam-bidik', BEBAS = 'tarkam-bebas', FOKUS = 'tarkam-fokus';
+const $ = (s) => document.querySelector(s), SIMPAN = 'tarkam-kamera', LEGENDA = 'tarkam-kamera-legenda', BIDIK = 'tarkam-bidik', BEBAS = 'tarkam-bebas', FOKUS = 'tarkam-fokus', KIPERKU = 'tarkam-kamera-kiper';
 export const jarakTersimpan = () => { try { return batasJarak(Number(localStorage.getItem(SIMPAN))); } catch { return 1; } };
 export const simpanJarak = (v) => { try { localStorage.setItem(SIMPAN, v.toFixed(3)); } catch { /* tidak apa-apa: berlaku sampai halaman ditutup */ } };
-export const kameraTersimpan = () => { try { const k = localStorage.getItem(LEGENDA); return KAMERA[k] && localStorage.getItem(BIDIK) ? k : 'bebas'; } catch { return 'bebas'; } }; // BIDIK: tanda pemain sudah memilih sendiri sejak kamera bidik ada
+export const kameraTersimpan = (kiper) => { try { if (kiper) return KAMERA[localStorage.getItem(KIPERKU)] ? localStorage.getItem(KIPERKU) : 'gawang'; const k = localStorage.getItem(LEGENDA); return URUTAN.includes(k) && localStorage.getItem(BIDIK) ? k : 'bebas'; } catch { return kiper ? 'gawang' : 'bebas'; } }; // BIDIK: tanda pemain sudah memilih sendiri sejak kamera bidik ada
 export const bebasTersimpan = () => { try { return localStorage.getItem(BEBAS) !== '0'; } catch { return true; } };
-export const simpanKamera = (k) => { try { localStorage.setItem(LEGENDA, k); localStorage.setItem(BIDIK, '1'); } catch { /* tidak apa-apa: berlaku sampai halaman ditutup */ } };
+export const simpanKamera = (k, kiper) => { try { if (kiper) return localStorage.setItem(KIPERKU, k); localStorage.setItem(LEGENDA, k); localStorage.setItem(BIDIK, '1'); } catch { /* tidak apa-apa: berlaku sampai halaman ditutup */ } };
 export const JARAK = { min: 0.4, max: 1.45 };
 export function batasJarak(v) { return Math.min(JARAK.max, Math.max(JARAK.min, v || 1)); }
 
@@ -25,7 +25,7 @@ const TOMBOL = [['Lari', '← ↑ ↓ →'], ['Lari cepat', 'tahan Command / Ctr
 // kabari: mode versus, perubahan taktik tamu diteruskan ke tuan rumah. aksi: { pilihan, foto, tikus, usai, ulang, keluar }.
 export function createMenu(game, squad, suara, tutup, kabari = () => {}, sentuh = null, aksi = {}) {
   const menu = $('#menu'), isi = $('#isiMenu'), tab = $('#tabMenu'), { pilihan = {} } = aksi, arena = arenaSah(pilihan.arena), papan = createPapan(game, squad, kabari, aksi.foto ?? (() => ''), arena);
-  let jarak = jarakTersimpan(), kamera = kameraTersimpan(), bagian = 'jeda', yakin = '', studio = null, fokus = (() => { try { return localStorage.getItem(FOKUS) !== '0'; } catch { return true; } })();
+  const kiper = game.kunci && game.players[game.me].keeper, URUT = kiper ? URUTAN_KIPER : URUTAN; let jarak = jarakTersimpan(), kamera = kameraTersimpan(kiper), bagian = 'jeda', yakin = '', studio = null, fokus = (() => { try { return localStorage.getItem(FOKUS) !== '0'; } catch { return true; } })();
   const saklar = (nama, ket, nilai, ubah) => { const c = buat('input', { type: 'checkbox', checked: nilai }); c.setAttribute('role', 'switch'); c.addEventListener('change', () => { ubah(c.checked, c); suara?.klik?.(); }); return buat('label', { className: 'saklar' }, buat('span', {}, buat('b', { textContent: nama }), buat('small', { textContent: ket })), c); };
   const geseran = (nama, ket, nilai, [min, max, step], ubah, tulis) => { const g = buat('input', { type: 'range', min, max, step, value: nilai }), o = buat('output', { textContent: tulis(nilai) }); g.addEventListener('input', () => { ubah(Number(g.value)); o.textContent = tulis(Number(g.value)); }); return buat('label', { className: 'geseran' }, buat('span', {}, buat('b', { textContent: nama }), ket ? buat('small', { textContent: ket }) : ''), o, g); };
   const deret = (nama, opsi, kini, ubah) => buat('fieldset', { className: 'atur' }, buat('legend', { textContent: nama }), ...opsi.map(([v, t, k]) => { const r = buat('input', { type: 'radio', name: nama, value: v, checked: String(kini) === String(v) }); r.addEventListener('change', () => { ubah(v); suara?.klik?.(); }); return buat('label', {}, r, buat('span', {}, buat('b', { textContent: t }), k ? buat('small', { textContent: k }) : '')); }));
@@ -47,7 +47,7 @@ export function createMenu(game, squad, suara, tutup, kabari = () => {}, sentuh 
     taktik() { papan.buka(); return papan.el; },
     kamera() {
       const j = geseran('Jarak kamera', 'Roda mouse, geser dua jari, atau cubit juga mengubahnya saat bermain', jarak, [JARAK.min, JARAK.max, 0.01], atur, (v) => (v < 0.75 ? 'Dekat' : v < 1.15 ? 'Sedang' : 'Jauh')), catatan = buat('p', { className: 'catatan', textContent: 'Berlaku setelah laga dimuat ulang.', hidden: true });
-      return buat('div', { className: 'panel tembus' }, kotak('Kamera', j, ...(game.kunci ? [deret('Sudut kamera legenda', URUTAN.map((n) => [n, KAMERA[n].nama, KAMERA[n].ket]), kamera, (v) => { kamera = v; simpanKamera(v); aksi.kamera?.(); })] : [])), kotak('Grafis', ...(RINGAN ? [] : [saklar('Fokus lensa', 'Latar mengabur saat selebrasi dan jurus', fokus, (v) => { fokus = v; try { localStorage.setItem(FOKUS, v ? '1' : '0'); } catch { /* berlaku sampai halaman ditutup */ } })]), saklar('Ultra ringan', 'Paling hemat; menyala sendiri di HP dan tablet', RINGAN, (v) => { simpanRingan(v); catatan.hidden = v === RINGAN; }), catatan));
+      return buat('div', { className: 'panel tembus' }, kotak('Kamera', j, ...(game.kunci ? [deret('Sudut kamera legenda', URUT.map((n) => [n, KAMERA[n].nama, KAMERA[n].ket]), kamera, (v) => { kamera = v; simpanKamera(v, kiper); aksi.kamera?.(); })] : [])), kotak('Grafis', ...(RINGAN ? [] : [saklar('Fokus lensa', 'Latar mengabur saat selebrasi dan jurus', fokus, (v) => { fokus = v; try { localStorage.setItem(FOKUS, v ? '1' : '0'); } catch { /* berlaku sampai halaman ditutup */ } })]), saklar('Ultra ringan', 'Paling hemat; menyala sendiri di HP dan tablet', RINGAN, (v) => { simpanRingan(v); catatan.hidden = v === RINGAN; }), catatan));
     },
     kendali() {
       const T = aksi.tikus?.(), S = T?.setelan ?? { boleh: true, peka: 1, magnet: true, tukar: false }, set = (k) => (v) => T?.atur({ [k]: v });
@@ -69,5 +69,5 @@ export function createMenu(game, squad, suara, tutup, kabari = () => {}, sentuh 
   });
   $('#tutup').addEventListener('click', () => menu.close()); menu.addEventListener('close', () => { yakin = ''; tutup(); });
   function atur(v) { jarak = batasJarak(v); simpanJarak(jarak); }
-  return { get jarak() { return jarak; }, get kamera() { return kamera; }, gantiKamera(n) { kamera = URUTAN[(URUTAN.indexOf(kamera) + n + URUTAN.length) % URUTAN.length]; simpanKamera(kamera); }, atur, get fokus() { return fokus; }, get studio() { return menu.open && bagian === 'studio' ? studio : null; }, get buka() { return menu.open; }, get tembus() { return menu.open && bagian === 'kamera'; }, tampil(n = 'jeda') { if (!menu.open) { menu.showModal(); tampilkan(n); } } };
+  return { get jarak() { return jarak; }, get kamera() { return kamera; }, gantiKamera(n) { kamera = URUT[(URUT.indexOf(kamera) + n + URUT.length) % URUT.length]; simpanKamera(kamera, kiper); }, atur, get fokus() { return fokus; }, get studio() { return menu.open && bagian === 'studio' ? studio : null; }, get buka() { return menu.open; }, get tembus() { return menu.open && bagian === 'kamera'; }, tampil(n = 'jeda') { if (!menu.open) { menu.showModal(); tampilkan(n); } } };
 }

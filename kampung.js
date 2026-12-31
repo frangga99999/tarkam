@@ -262,6 +262,7 @@ export function createKampung(gltf, scene, anisotropy, renderer, tema = ARENA[0]
       sun.target.position.copy(titik).addScaledVector(kanan, Math.round(u / tu) * tu - u).addScaledVector(atas, Math.round(v / tv) * tv - v); sun.position.copy(sun.target.position).addScaledVector(ARAH, 120);
       sun.shadow.bias = -tu * 0.006; sun.shadow.normalBias = tu; sun.shadow.radius = siaran ? 1.2 : 2;
     },
+    jaring(sisi) { for (const n of nets) n.mesh.visible = n.side !== sisi; }, // kamera mistar berdiri di dalam gawang
     hitNet(ball) { const n = nets[ball.x > 0 ? 1 : 0]; Object.assign(n, { t: 0, y: ball.y, z: ball.z * n.side, power: Math.min(Math.abs(ball.vx) / 20, 1.2) }); },
     // Gol dari jurus mencabut gawangnya; caranya menurut jenis jurus. pulihkan() memasangnya kembali.
     hempasGawang(sisi, jenis) {

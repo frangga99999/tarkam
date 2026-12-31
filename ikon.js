@@ -15,6 +15,7 @@ const GAMBAR = {
   sepak: { g: 'M9 8.6l1.6 5.2L8 20.8M10.6 13.8l9.6-5.6M9 8.6l-4.4 3.6M9.4 9.2l4 .4', b: o(8.2, 4.7, 2.3) }, injak: { b: 'M8 2.8h6v8l5.4 2.4c1.2.6 1.6 1.4 1.6 2.8H8z', g: 'M4.5 20.8h15M4 12v3.4M2.4 13.7L4 15.4l1.6-1.7' },
   banting: { g: 'M12 9v6l-3.6 6M12 15l3.6 6M12 10.5L7.5 6.6M12 10.5l4.5-3.9M3.5 5h13M20.6 2.8l-1.4 2.2 1.7 2.1', b: `${o(12, 8.2, 1.9)}${o(3.4, 5, 1.7)}` },
   penuh: { g: 'M3.5 9V3.5H9M15 3.5h5.5V9M20.5 15v5.5H15M9 20.5H3.5V15' }, kecilkan: { g: 'M9 3.5V9H3.5M20.5 9H15V3.5M15 20.5V15h5.5M3.5 15H9v5.5' },
+  terjang: { g: 'M8.4 10.6l5.6 2.6 6.4 5.4M8.4 10.6L3.4 6M10 11.6l-1.2-6.4M14 13.2l2.4 6.4M2.8 21.4h11', b: `${o(10.8, 7.6, 0.01)}${o(6.2, 12, 2.3)}${o(4.4, 2.9, 2.1)}` }, turunkan: { g: 'M12 2.8v9.4M8.4 8.8l3.6 3.6 3.6-3.6M4 21.4h16', b: o(12, 17.4, 2.7) },
   angkat: { g: 'M4 20.8h9.4c2 0 3-1 3-2.6M12 13.4V5.6M8.8 8.6L12 5.4l3.2 3.2', b: `${o(12, 16.4, 0.01)}${o(18.6, 5.6, 2.9)}` }, sergap: { g: 'M12.6 9.2l3.6 4.4-2.6 6.6M12.6 9.2L8.4 12.4M16.2 13.6l4.4 1.8M2.4 8h5M1.6 12h3.8M2.4 16h6', b: o(12, 5.2, 2.3) },
   tangkis: { g: 'M8.2 21V8.4M15.8 21V8.4M8.2 14.5l7.6-2.6M3 5.4l2.4 1.8M12 1.8v2.8M21 5.4l-2.4 1.8', b: `${o(8.2, 7.2, 2.5)}${o(15.8, 7.2, 2.5)}` },
   tekel: { g: 'M8.6 11.4l4.6 3.6 7.6 2.4M13.2 15l-3.4 3.4H5.4M8.6 11.4L4 14.6M2.8 21h18.4', b: `${o(7.4, 7.8, 2.2)}${o(20.6, 12.6, 1.9)}` },
@@ -33,7 +34,7 @@ const GAMBAR = {
   'tendangan bom atom': { b: 'M6.6 11.6C3.4 11 3 6.8 6.4 6.2 7.4 2.8 16.6 2.8 17.6 6.2c3.4.6 3 4.8-.2 5.4-1.4.8-3 .8-3.6.6.1 3 .8 5.2 2.6 7H7.6c1.8-1.8 2.5-4 2.6-7-.6.2-2.2.2-3.6-.6z', g: 'M4 21.4h16' },
   'tendangan dewa': { g: 'M2.8 16.6C7 21 18 16 21.2 7.4M12 2.4v2.4M4.4 5l1.6 1.6M19.4 16.4l1.4 1.4', b: o(11.6, 11.6, 5) },
 };
-GAMBAR.kejar = GAMBAR.lari; GAMBAR['minta bola'] = GAMBAR.minta;
+GAMBAR.kejar = GAMBAR.lari; GAMBAR['minta bola'] = GAMBAR.minta; GAMBAR['jaga sudut'] = GAMBAR.tutup; GAMBAR.terkam = GAMBAR.kiper;
 const elemen = (d, a) => (d ? `<path d="${d}" ${a}/>` : '');
 export const adaIkon = (nama) => nama.toLowerCase() in GAMBAR;
 // Isinya hanya gambar tetap di atas; tidak pernah berisi masukan pengguna.

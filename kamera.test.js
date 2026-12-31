@@ -1,7 +1,7 @@
 // Semua kamera legenda: pemain selalu di dalam layar, kamera tidak masuk tanah atau keluar pagar, dan putarannya halus.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KAMERA, URUTAN, kameraLegenda } from './kamera.js';
+import { KAMERA, URUTAN, URUTAN_KIPER, kameraLegenda } from './kamera.js';
 import { HALF_X, HALF_Z } from './game.js';
 
 const titik = () => ({ x: 0, y: 0, z: 0, set(x, y, z) { Object.assign(this, { x, y, z }); } });
@@ -28,4 +28,12 @@ test('kamera legenda', () => {
     if (process.env.SHOW) console.log(jenis, jarak, 'bola terlihat', (bola / n).toFixed(2));
     assert.ok(bola / n > (jarak < 0.5 || jenis === 'tele' ? 0.5 : 0.7), `${jenis} x${jarak}: bola terlihat ${(bola / n).toFixed(2)}`);
   }
+});
+test('kamera mistar: kiper dan bola terlihat dari mana pun bola datang, tanpa menembus pagar', () => {
+  assert.equal(URUTAN_KIPER[0], 'gawang'); assert.ok(!URUTAN.includes('gawang'));
+  for (const jarak of [0.4, 1, 1.45]) { const st = {}, eye = titik(), look = titik(); let lihat = 0, n = 0;
+    for (let i = 0; i < 3000; i++) { const t = i / 60, ball = { x: -20 + 26 * Math.sin(t * 0.5), y: 0.1, z: 28 * Math.sin(t * 0.37) }, d = Math.hypot(ball.x + HALF_X, ball.z), you = { x: -HALF_X + (ball.x + HALF_X) / d * 1.6, z: ball.z / d * 1.6, dx: 1, dz: 0 };
+      const fov = kameraLegenda('gawang', st, 1 / 60, you, ball, false, jarak, 16 / 9, eye, look); assert.ok(Math.abs(eye.x) < HALF_X + 2.9 && eye.y > 1); if (i < 60) continue; n++;
+      const [x, y, k] = dilayar(eye, look, fov, 16 / 9, { ...you, y: 1 }), [bx, by, bk] = dilayar(eye, look, fov, 16 / 9, ball); assert.ok(k > 0.5 && Math.abs(x) < 1 && Math.abs(y) < 1, `kiper di luar layar ${x} ${y}`); if (bk > 0 && Math.abs(bx) < 1 && Math.abs(by) < 1) lihat++; }
+    assert.ok(lihat / n > 0.95, `x${jarak}: bola terlihat ${lihat / n}`); }
 });

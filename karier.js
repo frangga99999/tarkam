@@ -1,6 +1,6 @@
 // Karier legenda yang tersimpan di browser: satu pemain, musim lima laga dengan klasemen enam kampung, target pelatih, poin latihan, pindah kampung, dan bursa pemain antarmusim.
 // Hitungannya murni, supaya bisa diuji. Laga kampung lain diundi dari benih karier, jadi klasemen selalu sama tanpa perlu disimpan.
-import { KAMPUNG, STATUS, pemainAsli, naikkan, namaKu } from './tim.js';
+import { KAMPUNG, latihanBagi, pemainAsli, naikkan, namaKu } from './tim.js';
 const SIMPAN = 'tarkam-karier', { min, max, round } = Math;
 export const MUSIM = 5, BATAS = 15, LEPAS = 25, ANDALAN = 75, BURSA = 4; // laga per musim; kenaikan terbesar tiap kelompok status; kepercayaan pelatih: di bawah LEPAS dicoret di akhir musim, mulai ANDALAN dapat poin latihan tambahan; pertukaran pemain tiap jeda musim
 const jepit = (v, lo, hi) => min(hi, max(lo, v)), bulat = (v, lo, hi, baku = lo) => (Number.isFinite(v) ? jepit(round(v), lo, hi) : baku);
@@ -36,14 +36,14 @@ export const juaraMusim = (c) => usai(c) && peringkat(c) === 1;
 
 // ---- pelatih ----
 // Target satu laga, menurut posisi dan kuatnya lawan. Yang dihitung (operan, tembakan, rebutan) mengikuti lama babak.
-const TUGAS = { BK: ['rebut', 'umpan', 'rapat', 'hasil'], BT: ['rebut', 'rapat', 'umpan', 'hasil'], GL: ['umpan', 'rebut', 'nilai', 'hasil'], GS: ['asis', 'umpan', 'gol', 'nilai'], SY: ['kecoh', 'tembak', 'gol', 'nilai'], PY: ['gol', 'tembak', 'nilai', 'hasil'] };
-const DASAR = { rebut: 2, umpan: 10, tembak: 3, kecoh: 1 };
+const TUGAS = { KP: ['tangkap', 'umpan', 'tangkap', 'hasil', 'rapat', 'nilai'], BK: ['rebut', 'umpan', 'rapat', 'hasil'], BT: ['rebut', 'rapat', 'umpan', 'hasil'], GL: ['umpan', 'rebut', 'nilai', 'hasil'], GS: ['asis', 'umpan', 'gol', 'nilai'], SY: ['kecoh', 'tembak', 'gol', 'nilai'], PY: ['gol', 'tembak', 'nilai', 'hasil'] };
+const DASAR = { rebut: 2, umpan: 10, tembak: 3, kecoh: 1, tangkap: 3 }, DASAR_KIPER = { ...DASAR, umpan: 3 };
 export function targetLaga(c, babak = 240, lawan = lawanBerikut(c)) {
-  const musim = c.musim + (usai(c) ? 1 : 0), pilihan = TUGAS[pemainAsli(c.asal, c.num).posisi], jenis = pilihan[Math.floor(undi(c.benih, musim, c.hasil.length % MUSIM, 7) * pilihan.length)], lama = babak >= 600;
+  const musim = c.musim + (usai(c) ? 1 : 0), kiper = c.num === 1, dasar = kiper ? DASAR_KIPER : DASAR, pilihan = TUGAS[pemainAsli(c.asal, c.num).posisi], jenis = pilihan[Math.floor(undi(c.benih, musim, c.hasil.length % MUSIM, 7) * pilihan.length)], lama = babak >= 600;
   if (jenis === 'hasil') return { jenis: kekuatan(c, c.k) >= kekuatan(c, lawan) ? 'menang' : 'takKalah', n: 0 };
-  return { jenis, n: jenis === 'nilai' ? 7 : jenis === 'rapat' ? (lama ? 2 : 1) : DASAR[jenis] ? max(1, round(DASAR[jenis] * babak / 240)) : lama ? 2 : 1 };
+  return { jenis, n: jenis === 'nilai' ? 7 : jenis === 'rapat' ? (kiper ? max(1, round(3 * babak / 240)) : lama ? 2 : 1) : dasar[jenis] ? max(1, round(dasar[jenis] * babak / 240)) : lama ? 2 : 1 };
 }
-export const teksTarget = ({ jenis, n }) => ({ gol: `Cetak ${n} gol`, asis: `Beri ${n} umpan matang yang jadi gol`, tembak: `Lepaskan ${n} tembakan`, rebut: `Rebut bola ${n} kali`, umpan: `${n} operan sampai ke teman`, kecoh: `Kecoh lawan ${n} kali dengan gerak tipu`, nilai: `Nilai rapor minimal ${n},0`, rapat: `Kebobolan paling banyak ${n} gol`, menang: 'Menangkan laga ini', takKalah: 'Jangan sampai kalah' }[jenis]);
+export const teksTarget = ({ jenis, n }) => ({ gol: `Cetak ${n} gol`, asis: `Beri ${n} umpan matang yang jadi gol`, tembak: `Lepaskan ${n} tembakan`, rebut: `Rebut bola ${n} kali`, tangkap: `Tangkap atau tepis ${n} tembakan`, umpan: `${n} operan sampai ke teman`, kecoh: `Kecoh lawan ${n} kali dengan gerak tipu`, nilai: `Nilai rapor minimal ${n},0`, rapat: `Kebobolan paling banyak ${n} gol`, menang: 'Menangkan laga ini', takKalah: 'Jangan sampai kalah' }[jenis]);
 export const tercapai = ({ jenis, n }, { skor: [a, b], nilai, stat }) => ({ nilai: round(nilai * 10) / 10 >= n, rapat: b <= n, menang: a > b, takKalah: a >= b }[jenis] ?? stat[jenis] >= n);
 export const kemajuan = ({ jenis, n }, stat) => (jenis in stat ? `${min(n, stat[jenis])}/${n}` : '');
 // Target semusim: kampung kuat dituntut lebih tinggi; yang terlemah cukup tidak jadi juru kunci.
@@ -100,11 +100,11 @@ export const kabarBursa = (c) => c.bursa.map(([num, a, b]) => { if (b === c.k) [
 
 // Isi penyimpanan bisa rusak atau diubah orang: setiap angka diperiksa, yang tidak masuk akal dianggap tidak ada karier. Simpanan lama (tanpa asal, percaya, dan riwayat) tetap terbaca.
 export function periksa(c) {
-  if (!c || !KAMPUNG[c.k] || !(c.num > 1 && c.num <= 11) || !Number.isInteger(c.num)) return null;
+  if (!c || !KAMPUNG[c.k] || !(c.num >= 1 && c.num <= 11) || !Number.isInteger(c.num)) return null;
   const angka = (v) => bulat(Number(v), 0, 1e6), deret = (a, panjang) => (Array.isArray(a) ? a : []).filter((h) => Array.isArray(h) && h.length === panjang && h.every(Number.isFinite));
   const k = Number(c.k), asal = KAMPUNG[c.asal] ? Number(c.asal) : k; let susunan = Object.fromEntries(Object.entries(c.susunan || {}).filter(([n, s]) => n >= 1 && n <= 16 && Array.isArray(s) && s.length === KAMPUNG.length && KAMPUNG.every((_, i) => s.includes(i))));
   const kini = susunan[c.num]?.indexOf(asal) ?? asal; if (kini !== k) susunan = bertukar(susunan, c.num, kini, k); // Anda selalu ada di kampung yang Anda bela
-  return { k, asal, num: c.num, susunan, bursa: deret(c.bursa, 3).filter(([n, a, b]) => n >= 1 && n <= 11 && KAMPUNG[a] && KAMPUNG[b] && a !== b).slice(0, BURSA), benih: angka(c.benih), naik: Object.fromEntries(Object.keys(STATUS).map((g) => [g, bulat(Number(c.naik?.[g]), 0, BATAS)])), poin: angka(c.poin), percaya: bulat(c.percaya, 0, 100, 50), musim: max(1, angka(c.musim)), juara: angka(c.juara), main: angka(c.main), gol: angka(c.gol), jumlah: max(0, Number(c.jumlah) || 0),
+  return { k, asal, num: c.num, susunan, bursa: deret(c.bursa, 3).filter(([n, a, b]) => n >= 1 && n <= 11 && KAMPUNG[a] && KAMPUNG[b] && a !== b).slice(0, BURSA), benih: angka(c.benih), naik: Object.fromEntries(Object.keys(latihanBagi(c.num)).map((g) => [g, bulat(Number(c.naik?.[g]), 0, BATAS)])), poin: angka(c.poin), percaya: bulat(c.percaya, 0, 100, 50), musim: max(1, angka(c.musim)), juara: angka(c.juara), main: angka(c.main), gol: angka(c.gol), jumlah: max(0, Number(c.jumlah) || 0),
     hasil: deret(c.hasil, 5).filter((h, i, a) => KAMPUNG[h[0]] && h[0] !== k && a.findIndex((q) => q[0] === h[0]) === i), riwayat: deret(c.riwayat, 4).filter((h) => KAMPUNG[h[1]]).slice(-20) };
 }
 export function muatKarier() { try { return periksa(JSON.parse(localStorage.getItem(SIMPAN))); } catch { return null; } }

@@ -27,6 +27,7 @@ export const HEMPAS = {
 };
 // Jurus kiper: jawaban atas jurus lawan. Tiap kampung punya satu (KAMPUNG[..].kiper). Selama lawan ancang-ancang, tim yang diserang mendapat bar timing sendiri.
 export const KIPER = { tapak: 'Tapak Dewa', pusaran: 'Bola Pusaran', tinjuapi: 'Tinju Api Beruntun', seributinju: 'Seribu Tinju' };
+export const kiperSah = (v) => (typeof v === 'string' && Object.hasOwn(KIPER, v) ? v : ''); // pilihan pemain; '' = jurus bawaan kampungnya
 export const DUEL = 2.5, SIAGA = 0.55; // detik adu tenaga di depan gawang; detik ancang-ancang di klip kiper sebelum tangannya bertemu bola
 export const KEDUA = 0.6; // jurus kedua cukup dengan sebagian tenaga dalam
 const PALSU = 10, LEDAK = 10.5, BADAI = { umur: 4.2, laju: 6.4, sedot: 5.5, lempar: 2.4 };
@@ -57,13 +58,13 @@ export function isiKi(g, baru, dt) {
 export function mulaiPamungkas(g, p, jenis = g.jurus[p.team]) {
   const bola = g.owner === p, gagal = (sebab) => { g.events.push({ type: 'belum', by: p, sebab }); return false; };
   if (g.pamungkas || g.badai || g.restart || p.move || p.shot || p.keeper) return false;
-  const J = PAMUNGKAS[jenis], biaya = J.kedua ? KEDUA : 1;
+  const J = PAMUNGKAS[jenis], biaya = J.kedua ? KEDUA : 1, aku = g.players[g.kendali[p.team]?.me]; // kiper yang memberi aba-aba memegang barnya
   if (g.ki[p.team] < biaya) return gagal('ki');
   if (J.bertahan ? g.owner?.team === p.team : !bola) return gagal(J.bertahan ? 'tahan' : 'bola'); // jurus menyerang butuh bola, benteng angin hanya untuk bertahan
   g.ki[p.team] = max(0, g.ki[p.team] - biaya);
   begin(p, 'pamungkas', 'p' + jenis, J.time);
   Object.assign(p, { vx: 0, vz: 0, spin: 0, safe: J.time + 0.5 });
-  g.pamungkas = { jenis, by: p, team: p.team, t: 0, lepas: false, jauh: goalDist(p.team, p) > HALF_X, sudah: [], pas: J.kedua ? SEMPIT : PAS, bar: p === g.players[g.kendali[p.team]?.me] ? { u: 0, mutu: '' } : null, tahan: !J.bertahan && g.kendali[1 - p.team] ? { u: 0, mutu: '' } : null }; // tahan: bar kiper; jauh: dari daerah sendiri
+  g.pamungkas = { jenis, by: p, team: p.team, t: 0, lepas: false, jauh: goalDist(p.team, p) > HALF_X, sudah: [], pas: J.kedua ? SEMPIT : PAS, bar: p === aku || (g.kunci && aku?.keeper) ? { u: 0, mutu: '' } : null, tahan: !J.bertahan && g.kendali[1 - p.team] ? { u: 0, mutu: '' } : null }; // tahan: bar kiper; jauh: dari daerah sendiri
   g.events.push({ type: 'pamungkas', by: p, jenis });
   return true;
 }

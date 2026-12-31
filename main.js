@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createGame, KAKI, LARI, JURUS, mulaiSelebrasi, step, preview, nearestDown, pasangSulit, TUNE, BALL_R, HALF_X, HALF_Z, attackDir } from './game.js';
+import { createGame, KAKI, LARI, JURUS, mulaiSelebrasi, step, preview, nearestDown, pasangSulit, TUNE, BALL_R, GOAL_HALF, HALF_X, HALF_Z, attackDir } from './game.js';
 import { createInput, createArah } from './input.js';
 import { KAMPUNG } from './tim.js';
 import { dariAlamat, dariUlang, pilihTim, titipUlang } from './pilih.js';
@@ -301,15 +301,24 @@ function start(a, baju, pilihan) {
     if (p.move === 'fly' && p.moveT < JURUS[p.jurus].turun && p.moveT + dt >= JURUS[p.jurus].turun) dust.puff(p.x, p.z, p.jurus === 'dropkick' ? 1.7 : 1.1);
   }
 
+  // Bermain sebagai kiper: lingkaran di titik bola akan melewati badan, dengan cincin yang mengecil sampai saatnya menerjang.
+  const kiperku = game.kunci && game.players[game.me].keeper, ancam = Object.assign(document.createElement('div'), { id: 'ancam', hidden: true }); let lambat = 1, pelajaran = 0; $('#hud').prepend(ancam);
+  function showAncam(you, tampak) {
+    const A = game.ancam, on = tampak && !!A && !game.owner && !game.goal && !game.pause && !game.pamungkas && !(you.dive > 0); if (ancam.hidden === on) { ancam.hidden = !on; if (on && pelajaran++ < 2 && !RINGAN) umumkan('TERJANG: PANAH + V', 0.9, 1, 'jurus'); }
+    if (!on) return; look.set(you.x, A.y, clamp(A.z, -GOAL_HALF, GOAL_HALF)).project(camera); if (look.z > 1) { ancam.hidden = true; return; }
+    ancam.style.transform = `translate(${((look.x + 1) * innerWidth / 2).toFixed(1)}px, ${((1 - look.y) * innerHeight / 2).toFixed(1)}px)`; ancam.style.setProperty('--t', (1 + 2.6 * A.t).toFixed(2)); ancam.classList.toggle('kini', A.t < 0.2 + 0.13 * Math.abs(A.z - you.z));
+  }
+
   const lensa = RINGAN ? null : createFokus(renderer); let bukaan = 0, fokusJarak = 10;
   // now: waktu penyegaran layar dari browser, bukan jam saat kode berjalan, supaya jarak antarbingkai rata.
   function frame(now) {
-    const real = last ? (now - last) / 1000 : 0;
+    const real = last ? (now - last) / 1000 : 0, A = game.ancam;
     last = now; adapt(real);
     if (menu.studio) { menu.studio.gambar(real); if (!V) return; } if (menu.tembus && !V) return pratinjau(real); if (!real || (menu.buka && !V)) return; // versus: laga jalan terus selama menu terbuka
     if (V) { const kabar = usai ? '' : V.status(); setText(tunggu, kabar); tunggu.hidden = !kabar; if (V.putus && $('#lagi').hidden) { setText($('#lagi'), 'Kembali ke beranda'); $('#lagi').hidden = false; } if (kabar && frames > 2) { if (!V.putus) V.denyut(); return; } if (V.tamu) freeze = 0; }
     freeze -= real; // benturan keras: waktu nyaris berhenti sekejap
-    tick(laju60(Math.min(real, 1 / 20)) * (freeze > 0 ? 0.12 : 1), keyboard.read(performance.now()));
+    lambat = damp(lambat, kiperku && A && A.t < 0.85 && !game.owner && !game.goal && !game.pause && !game.pamungkas ? 0.5 : 1, 16, real); // bermain sebagai kiper: tembakan ke gawang melambat sekejap supaya sempat dibaca
+    tick(laju60(Math.min(real, 1 / 20)) * (freeze > 0 ? 0.12 : lambat), keyboard.read(performance.now()));
   }
 
   // Halaman kamera di menu jeda: laga berhenti, tetapi sudut dan jaraknya langsung terlihat.
@@ -409,15 +418,15 @@ function start(a, baju, pilihan) {
     const menit = Math.floor(game.clock / TUNE.half * 45), lewat = menit - 45 * game.half; setText($('#jam'), lewat >= 0 && game.clock > 0 ? `${45 * game.half}${game.pause ? '' : `+${lewat + 1}`}'` : `${menit + 1}'`);
     // Petunjuk tombol mengikuti mesin yang sedang jalan: menyerang atau bertahan.
     const punya = game.owner ? game.owner.team === 0 : game.restart ? game.restart.team === 0 : game.att === 0, ki = game.ki[0], bola = game.owner === you;
-    $('#help').className = punya ? 'serang' : 'tahan';
+    const menyerang = kiperku ? bola : punya; $('#help').className = `${menyerang ? 'serang' : 'tahan'}${kiperku ? ' kiper' : ''}`;
     for (const id of ['#punch', '#slam']) $(id).classList.toggle('off', busy); $('#tackle').classList.toggle('off', busy || bola); $('#fly').classList.toggle('off', busy || bola);
     setText($('#pukul'), rebah ? 'Hajar' : 'Pukul'); setText($('#tendang'), rebah ? 'Injak' : 'Tendang lawan');
     if (target) { const maju = kemajuan(target, game.statku); setText(tugas, `${teksTarget(target)}${maju ? ` (${maju})` : ''}`); tugas.classList.toggle('kena', tercapai(target, { skor: game.score, nilai: game.nilai, stat: game.statku })); }
     setText($('#nama'), `${you.num} ${players[game.me].nama}`); $('#tenaga').value = you.energy; $('#stamina').value = you.stamina; $('#stamina').classList.toggle('parah', you.stamina < 0.4); $('#kondisi').value = you.darah; $('#kondisi').classList.toggle('parah', you.darah < 0.35); if (V) { $('#nyawa').hidden = false; $('#nyawa').ariaLabel = `Nyawa: ${you.nyawa}`; setText($('#nyawa'), '♥'.repeat(max(0, you.nyawa)) + '♡'.repeat(max(0, TUNE.nyawa - you.nyawa))); }
     $('#ki .satu').classList.toggle('siap', ki >= 1); $('#ki .dua').classList.toggle('siap', ki >= KEDUA); $('#kikita').value = ki; $('#kikedua').value = min(1, ki / KEDUA);
-    sentuh.konteks({ jeda: busy, serang: punya, ki, ki2: ki / KEDUA, bar: !!milikku(game.pamungkas) && !game.pamungkas.lepas && !milikku(game.pamungkas).mutu, ganti: { ...namaJurus, ...(rebah && { pukul: 'Hajar', sepak: 'Injak' }), ...(game.kunci && punya && !bola && { oper: 'Minta bola' }) } }); $('#kilawan').value = game.ki[1];
+    sentuh.konteks({ jeda: busy, serang: menyerang, kiper: kiperku, ki, ki2: ki / KEDUA, bar: !!milikku(game.pamungkas) && !game.pamungkas.lepas && !milikku(game.pamungkas).mutu, ganti: { ...namaJurus, ...(rebah && { pukul: 'Hajar', sepak: 'Injak' }), ...(game.kunci && punya && !bola && { oper: 'Minta bola' }), ...(kiperku && (bola ? { tipu: 'Turunkan' } : { tendang: 'Terjang', tekel: 'Terkam', ...(!punya && { oper: 'Jaga sudut' }) })) } }); $('#kilawan').value = game.ki[1];
     if (game.kunci) { setText($('#nilai'), game.nilai.toFixed(1).replace('.', ',')); setText($('#c1'), bola ? 'Oper' : 'Minta bola'); setText($('#c2'), 'Tahan: jaga'); }
-    camera.updateMatrixWorld(); showJitu(dt); showPower(input.hold, game.owner?.keeper && game.owner.team === 0 ? game.owner : you);
+    kampung.jaring(kam === 'gawang' ? -attackDir(0) : 0); camera.updateMatrixWorld(); if (kiperku) showAncam(you, !close); showJitu(dt); showPower(input.hold, game.owner?.keeper && game.owner.team === 0 ? game.owner : you);
     if (frames++ % (RINGAN ? 6 : 3) === 0) radar(game, focus, ikut ? ikut.yaw : null); // peta kecil cukup 20-40 kali per detik
     // Kedalaman bidang: hanya di selebrasi dan jurus. Bidang tajamnya mengikuti titik yang dilihat kamera, dan bukaannya melebar pelan supaya tidak tersentak.
     const mauBuka = lensa && menu.fokus && close && !calm.matches ? (angkasa ? 0.35 : 1) : 0; bukaan = mauBuka ? damp(bukaan, mauBuka, 5, dt) : 0; const jauhTuju = camera.position.distanceTo(look); fokusJarak = bukaan < 0.05 ? jauhTuju : damp(fokusJarak, jauhTuju, 9, dt);

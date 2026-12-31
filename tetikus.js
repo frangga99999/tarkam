@@ -21,6 +21,7 @@ export const temanDitunjuk = (g, me, T, r = 2.4) => (T ? terdekat(g, T, r, (q) =
 export const berbola = (g, me) => g.owner === me || g.pass?.to === me || (!!g.owner?.keeper && g.owner.team === me.team) || (!g.owner && apart(g.ball, me) < 4) || !!g.restart;
 // Tombol papan ketik yang diwakili satu klik. tombol: 0 kiri, 1 tengah, 2 kanan (dua jari di trackpad); alt: Option/Alt ditahan.
 export function aksiKlik(g, me, tombol, alt, titik) {
+  if (g.kunci && me.keeper && g.owner !== me && !(ditunjuk(g, me, titik) && !g.ancam)) return tombol === 2 ? 'KeyV' : tombol ? 'KeyZ' : 'KeyC'; // kiper: kanan menerjang, kiri menutup sudut, tengah menerkam
   if (berbola(g, me)) return tombol === 1 || (alt && !tombol) ? 'KeyB' : tombol ? (alt ? 'KeyF' : 'KeyV') : 'KeyC';
   if (ditunjuk(g, me, titik)) return tombol === 2 ? 'KeyR' : alt ? 'KeyY' : 'KeyX'; // lawan yang ditunjuk ada di jangkauan
   return tombol === 2 ? 'KeyZ' : tombol ? 'KeyE' : 'KeyC';

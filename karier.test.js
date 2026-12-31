@@ -5,7 +5,7 @@ import { karierBaru, catat, latih, bisaLatih, lawanBerikut, pemainKarier, periks
 import { KAMPUNG, pemain, rupaPemain, pindahkan, julukkan, rapikanNama } from './tim.js';
 import { createGame } from './game.js';
 
-const stat = (o) => ({ gol: 0, asis: 0, tembak: 0, rebut: 0, umpan: 0, kecoh: 0, ...o });
+const stat = (o) => ({ gol: 0, asis: 0, tembak: 0, rebut: 0, umpan: 0, kecoh: 0, tangkap: 0, ...o });
 const laga = (o) => ({ skor: [2, 1], nilai: 7.4, babak: 240, ...o, stat: stat(o?.stat ?? { gol: 1 }) });
 const musim = (c, o) => { for (let i = 0; i < 5; i++) [c] = catat(c, laga(o)); return c; };
 
@@ -73,7 +73,7 @@ test('usulan pemain: pilihan Anda yang datang, mutunya dibatasi kepercayaan pela
   assert.ok(ada > 12, `usulan ${ada}`);
 });
 test('simpanan lama tetap terbaca; yang rusak ditolak atau dirapikan', () => {
-  for (const x of [null, {}, { k: 9, num: 9 }, { k: 0, num: 1 }, { k: 0, num: 'a' }]) assert.equal(periksa(x), null);
+  for (const x of [null, {}, { k: 9, num: 9 }, { k: 0, num: 0 }, { k: 0, num: 12 }, { k: 0, num: 'a' }]) assert.equal(periksa(x), null);
   const c = periksa({ k: 1, num: 7, naik: { PAC: 999, SHO: 'x' }, poin: -4, percaya: 900, hasil: [[0, 1, 2, 0, 6], [0, 5, 5, 5, 5], [1, 1, 1, 1, 1], 'rusak', [77, 0, 0, 0, 0]], riwayat: [[1, 9, 1, 1], 4] }); assert.equal(c.naik.PAC, BATAS); assert.equal(c.naik.SHO, 0); assert.equal(c.poin, 0); assert.equal(c.musim, 1); assert.equal(c.percaya, 100); assert.equal(c.hasil.length, 1); assert.deepEqual(c.riwayat, []);
   const lama = periksa({ k: 0, num: 10, naik: { PAC: 2 }, poin: 6, musim: 1, hasil: [[1, 2, 1, 2, 8.1]], juara: 0, main: 1, gol: 2, jumlah: 8.1 }); assert.equal(lama.asal, 0); assert.equal(lama.percaya, 50); assert.equal(lama.poin, 6); assert.equal(lama.naik.PAC, 2); assert.equal(klasemen(lama).find((t) => t.k === 0).poin, 3); assert.deepEqual(lama.susunan, {});
   const pernahPindah = periksa({ k: 5, asal: 0, num: 10, musim: 2 }); assert.deepEqual(pernahPindah.susunan[10], [5, 1, 2, 3, 4, 0]); assert.deepEqual(periksa({ k: 1, num: 7, susunan: { 3: [0, 0, 2, 3, 4, 5], 99: [1, 0, 2, 3, 4, 5], 4: [1, 0, 2, 3, 4, 5] }, bursa: [[4, 0, 1], [4, 0, 0], 'x'] }).bursa, [[4, 0, 1]]);
@@ -84,4 +84,12 @@ test('nama pilihan: dibersihkan, dipakai di kartu dan punggung kaus, dan tidak m
   assert.equal(rapikanNama('<img src=x onerror=1>'), 'IMG SRCX ONE'); assert.equal(rapikanNama('  José   "Bom"  '), 'JOSE BOM '); for (const v of [null, 5, {}, ['A'], undefined]) assert.equal(rapikanNama(v), '');
   const asli = pemain(2, 9).nama; try { pindahkan({}, julukkan(2, 9, 'si petir')); assert.equal(pemain(2, 9).nama, 'SI PETIR'); assert.equal(rupaPemain(2, 9)[0], 'SI PETIR'); assert.notEqual(pemain(2, 10).nama, 'SI PETIR'); assert.notEqual(pemain(1, 9).nama, 'SI PETIR'); assert.deepEqual(julukkan(2, 9, ' <> '), {}); } finally { pindahkan(); }
   assert.equal(pemain(2, 9).nama, asli);
+});
+test('karier sebagai kiper: target, latihan status kiper, dan simpanannya', () => {
+  let c = karierBaru(1, 1); const jenis = new Set(); for (let i = 0; i < 60; i++) { const t = targetLaga({ ...c, benih: i }); jenis.add(t.jenis); assert.ok(teksTarget(t) && t.n >= 0); }
+  assert.ok(jenis.has('tangkap') && jenis.has('rapat') && !jenis.has('gol')); assert.ok(tercapai({ jenis: 'tangkap', n: 3 }, laga({ stat: { tangkap: 3 } })));
+  c = { ...c, poin: 2 }; const awal = pemainKarier(c); c = latih(c, 'REF'); const p = pemainKarier(c); assert.equal(p.kartu.REF, awal.kartu.REF + 1); assert.ok(p.s.REF > awal.s.REF && p.nilai >= awal.nilai); assert.equal(c.poin, 1);
+  const q = periksa(JSON.parse(JSON.stringify(c))); assert.equal(q.num, 1); assert.equal(q.naik.REF, 1); assert.ok(!('PAC' in q.naik));
+  const g = createGame(0, { tim: [1, 0], legenda: 1, naik: c.naik }); assert.equal(g.me, 0); assert.ok(g.kunci && g.players[0].keeper); assert.equal(g.players[0].s.REF, p.s.REF);
+  c = musimBaru(musim(c, { stat: { tangkap: 4 } })); assert.equal(c.musim, 2); assert.equal(pemainKarier(c).num, 1);
 });

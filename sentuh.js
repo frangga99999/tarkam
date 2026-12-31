@@ -104,7 +104,7 @@ export function createSentuh(keyboard) {
     edit = d; document.body.append(d); lepas(); tata(); d.showModal(); tutup.focus();
     return new Promise((ok) => d.addEventListener('close', () => {
       akar.removeEventListener('pointerdown', turun); akar.removeEventListener('pointermove', jalan); akar.removeEventListener('pointerup', angkat); akar.removeEventListener('pointercancel', angkat); akar.removeEventListener('keydown', panah);
-      pilih(null); akar.className = sisi; tulis(sisi === 'serang' ? 's' : 't'); edit = null; simpan(); induk.insertBefore(akar, setelah); tata(); d.remove(); ok();
+      pilih(null); akar.className = sisi; tulis(sisi.startsWith('serang') ? 's' : 't'); edit = null; simpan(); induk.insertBefore(akar, setelah); tata(); d.remove(); ok();
     }));
   }
   const tulis = (k, ganti = {}) => { for (const n in TATA) if (n !== 'stik') { const t = ganti[n] || TATA[n][k] || TATA[n].s || TATA[n].t; if (tulisan[n] !== t) { tulisan[n] = t; el[n].ariaLabel = t; el[n].innerHTML = ikon(t); } } };
@@ -112,8 +112,8 @@ export function createSentuh(keyboard) {
   return {
     get aktif() { return aktif; }, mengatur,
     // Tiap bingkai: tulisan tombol mengikuti keadaan; cincin jurus menunjukkan tenaga dalamnya; selama bar timing berjalan seluruh layar menjadi tombolnya.
-    konteks({ serang, ki, ki2, ganti, bar, jeda }) {
-      if (edit) return; sisi = serang ? 'serang' : 'tahan'; if (akar.className !== sisi) akar.className = sisi; tulis(serang ? 's' : 't', ganti);
+    konteks({ serang, kiper, ki, ki2, ganti, bar, jeda }) {
+      if (edit) return; sisi = `${serang ? 'serang' : 'tahan'}${kiper ? ' kiper' : ''}`; if (akar.className !== sisi) akar.className = sisi; tulis(serang ? 's' : 't', ganti);
       for (const [n, v] of [['jurus', ki], ['jurus2', ki2]]) { const t = min(1, v).toFixed(2); if (el[n].dataset.isi !== t) { el[n].dataset.isi = t; el[n].style.setProperty('--isi', t); el[n].classList.toggle('penuh', v >= 1); } }
       if (jeda !== akar.jeda) { akar.jeda = jeda; for (const n of ['pukul', 'sepak', 'banting', 'tekel']) el[n].classList.toggle('jeda', jeda); }
       if (ketuk.hidden === (aktif && bar)) ketuk.hidden = !(aktif && bar);

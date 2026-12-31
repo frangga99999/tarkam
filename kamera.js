@@ -4,6 +4,7 @@ const { hypot, atan2, cos, sin, exp, min, max, abs, sign, PI } = Math, PITCH = -
 
 // ikut: kamera di belakang pemain, jadi tombol arah dibaca terhadap arah pandang. Yang lain memandang dari sisi lapangan: tombol atas selalu ke seberang.
 export const KAMERA = {
+  gawang: { nama: 'Mistar', ket: 'Dari belakang kiper, selalu memandang bola', kiper: true, ikut: true, jauh: 4.3, tinggi: 2.15, samping: 0, depan: 9, tuju: 1.15, fov: 62, putar: 2.4 },
   bebas: { nama: 'Bebas membidik', ket: 'Di belakang pemain; putar dengan mouse atau jari, tembakan mengikuti bidikan', ikut: true, bidik: true, jauh: 5.2, tinggi: 2.05, samping: 0.7, fov: 62, putar: 3.4 },
   mata: { nama: 'Mata pemain', ket: 'Dari matanya sendiri', ikut: true },
   pundak: { nama: 'Pundak', ket: 'Dekat di belakang bahu', ikut: true, jauh: 3.5, tinggi: 2.05, samping: 0.62, depan: 7, tuju: 0.95, fov: 60, putar: 4 },
@@ -12,11 +13,12 @@ export const KAMERA = {
   taktis: { nama: 'Fokus taktis', ket: 'Tinggi, melebar sendiri agar Anda dan bola selalu terlihat' },
   tele: { nama: 'Siaran terkunci', ket: 'Sudut siaran TV yang mengikuti Anda' },
 };
-export const URUTAN = Object.keys(KAMERA);
+export const URUTAN = Object.keys(KAMERA).filter((k) => !KAMERA[k].kiper), URUTAN_KIPER = Object.keys(KAMERA); // kamera mistar hanya untuk kiper
 
 // Arah pandang yang diinginkan: campuran arah badan, arah bola, dan arah gawang lawan.
 function pandang(jenis, you, ball, bawa, kini) {
-  if (jenis === 'ujung') return attackDir(0) > 0 ? 0 : PI;
+  const depan = attackDir(0) > 0 ? 0 : PI; if (jenis === 'ujung') return depan;
+  if (jenis === 'gawang') return bawa ? depan : wrap(depan + clamp(wrap(atan2(ball.z - you.z, ball.x - you.x) - depan), -1.2, 1.2)); // tidak pernah berbalik memandang jaring sendiri
   const dx = ball.x - you.x, dz = ball.z - you.z, d = hypot(dx, dz) || 1, gx = attackDir(0) * (HALF_X + 8) - you.x, gd = hypot(gx, you.z), dekat = clamp((d - 1) / 5, 0, 1);
   const [badan, bola, gawang] = jenis === 'pundak' ? (bawa ? [1, 0, 0.2] : [0.35 + 0.65 * (1 - dekat), dekat, 0]) : bawa ? [0.6, 0, 0.8] : [0.2, dekat, 0.45];
   const x = you.dx * badan + dx / d * bola + gx / gd * gawang, z = you.dz * badan + dz / d * bola - you.z / gd * gawang;
@@ -51,7 +53,8 @@ export function kameraLegenda(jenis, st, dt, you, ball, bawa, jarak, layar, eye,
   const c = cos(st.yaw), s = sin(st.yaw), jauh = K.jauh * jarak, geser = K.samping * min(1, jarak);
   let x = st.x - c * jauh - s * geser, z = st.z - s * jauh + c * geser;
   // Tidak keluar pagar, dan tidak masuk ke dalam jaring. Kamera yang terdesak naik supaya pemain tetap terlihat utuh.
-  const bx = abs(z) < GOAL_HALF + 1 && jenis !== 'ujung' ? HALF_X - 0.4 : HALF_X + (jenis === 'ujung' ? 9 : 2.8), px = clamp(x, -bx, bx), pz = clamp(z, -HALF_Z - 2.6, HALF_Z + 2.6), desak = hypot(px - x, pz - z);
+  const bx = abs(z) < GOAL_HALF + 1 && jenis !== 'ujung' && jenis !== 'gawang' ? HALF_X - 0.4 : HALF_X + (jenis === 'ujung' ? 9 : 2.8), // kamera mistar boleh mundur ke dalam gawang; jaringnya disembunyikan (main.js)
+    px = clamp(x, -bx, bx), pz = clamp(z, -HALF_Z - 2.6, HALF_Z + 2.6), desak = hypot(px - x, pz - z);
   st.desak = lembut(st.desak, desak, 8); x = px; z = pz;
   eye.set(x, max(1.2, K.tinggi * (0.35 + 0.65 * jarak)) + st.desak * 0.42, z); const depan = K.depan * (1 - 0.75 * min(1, st.desak / jauh)); look.set(st.x + c * depan, K.tuju, st.z + s * depan);
   return K.fov * min(1.25, max(1, 1.2 / layar)) + (you.sprint ? 3 : 0);
